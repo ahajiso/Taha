@@ -1,4 +1,12 @@
 import { missions } from "./data.js";
+import {
+  DAILY_ID,
+  DAILY_SIZE,
+  validDay,
+  attemptQuestions,
+  dailyMission,
+} from "./daily.js";
+import { questionById } from "./questionBank.js";
 export const STORAGE_KEY = "taha-explorateurs-v1";
 export const emptyProgress = () => ({ version: 1, name: "Taha", attempts: [] });
 const missionById = new Map(missions.map((m) => [m.id, m]));
@@ -15,13 +23,25 @@ export function validateProgress(value) {
     throw new Error("Ce fichier n’est pas une sauvegarde valide.");
   const ids = new Set();
   for (const a of value.attempts) {
-    const m = missionById.get(a?.missionId);
+    const isDaily = a?.missionId === DAILY_ID;
+    const validDaily =
+      isDaily &&
+      validDay(a.day) &&
+      Number.isInteger(a.round) &&
+      a.round >= 0 &&
+      a.round <= 9 &&
+      Array.isArray(a.questionIds) &&
+      a.questionIds.length === DAILY_SIZE &&
+      new Set(a.questionIds).size === DAILY_SIZE &&
+      a.questionIds.every((id) => questionById.has(id));
+    const m = validDaily ? dailyMission(a) : missionById.get(a?.missionId);
     if (
       !m ||
       typeof a.id !== "string" ||
       !a.id ||
       a.id.length > 128 ||
       ids.has(a.id) ||
+      typeof a.date !== "string" ||
       !Number.isFinite(Date.parse(a.date)) ||
       !Array.isArray(a.answers) ||
       a.answers.length !== m.questions.length ||
@@ -33,7 +53,37 @@ export function validateProgress(value) {
       throw new Error("Cette sauvegarde contient une activité invalide.");
     ids.add(a.id);
   }
+  if (
+    value.dailyPlans !== undefined &&
+    (!Array.isArray(value.dailyPlans) ||
+      value.dailyPlans.length > 100000 ||
+      value.dailyPlans.some(
+        (p, i, list) =>
+          !p ||
+          !validDay(p.day) ||
+          !Number.isInteger(p.round) ||
+          p.round < 0 ||
+          p.round > 9 ||
+          !Array.isArray(p.questionIds) ||
+          p.questionIds.length !== DAILY_SIZE ||
+          new Set(p.questionIds).size !== DAILY_SIZE ||
+          p.questionIds.some((id) => !questionById.has(id)) ||
+          list.findIndex(
+            (other) => other.day === p.day && other.round === p.round,
+          ) !== i,
+      ))
+  )
+    throw new Error("Cette sauvegarde contient une séance invalide.");
   return {
+    ...(value.dailyPlans !== undefined
+      ? {
+          dailyPlans: value.dailyPlans.map((p) => ({
+            day: p.day,
+            round: p.round,
+            questionIds: [...p.questionIds],
+          })),
+        }
+      : {}),
     version: 1,
     name: value.name.trim(),
     attempts: value.attempts.map((a) => ({
@@ -41,11 +91,14 @@ export function validateProgress(value) {
       missionId: a.missionId,
       date: a.date,
       answers: [...a.answers],
+      ...(a.missionId === DAILY_ID
+        ? { day: a.day, round: a.round, questionIds: [...a.questionIds] }
+        : {}),
     })),
   };
 }
 export function scoreAttempt(attempt) {
-  const m = missionById.get(attempt.missionId);
+  const m = attemptMission(attempt);
   return attempt.answers.reduce(
     (score, answer, i) => score + Number(answer === m.questions[i].answer),
     0,
@@ -53,7 +106,7 @@ export function scoreAttempt(attempt) {
 }
 export function starsFor(attempt) {
   const ratio =
-    scoreAttempt(attempt) / missionById.get(attempt.missionId).questions.length;
+    scoreAttempt(attempt) / attemptMission(attempt).questions.length;
   return ratio === 1 ? 3 : ratio >= 0.5 ? 2 : 1;
 }
 export function missionStats(attempts, missionId) {
@@ -64,14 +117,26 @@ export function missionStats(attempts, missionId) {
     best: Math.max(0, ...entries.map(scoreAttempt)),
   };
 }
+export function attemptMission(a) {
+  return a.missionId === DAILY_ID
+    ? dailyMission(a)
+    : missionById.get(a.missionId);
+}
 export function totalStars(attempts) {
-  return missions.reduce(
-    (sum, m) => sum + missionStats(attempts, m.id).stars,
-    0,
+  const dailyBest = new Map();
+  for (const a of attempts.filter((a) => a.missionId === DAILY_ID)) {
+    const key = `${a.day}:${a.round}`;
+    dailyBest.set(key, Math.max(dailyBest.get(key) || 0, starsFor(a)));
+  }
+  return (
+    [...dailyBest.values()].reduce((n, v) => n + v, 0) +
+    missions.reduce((sum, m) => sum + missionStats(attempts, m.id).stars, 0)
   );
 }
 export function completedCount(attempts) {
-  return new Set(attempts.map((a) => a.missionId)).size;
+  return new Set(
+    attempts.filter((a) => a.missionId !== DAILY_ID).map((a) => a.missionId),
+  ).size;
 }
 export function getBadges(attempts) {
   return [
@@ -87,8 +152,9 @@ export function getBadges(attempts) {
       name: "Curieux de tout",
       description: "Explorer trois matières différentes",
       unlocked:
-        new Set(attempts.map((a) => missionById.get(a.missionId).subject))
-          .size >= 3,
+        new Set(
+          attempts.flatMap((a) => attemptQuestions(a).map((q) => q.subject)),
+        ).size >= 3,
       icon: "compass",
     },
     {

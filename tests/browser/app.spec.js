@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { missions } from "../../src/data.js";
+import { createDailyPlan, dayKey, dailyMission } from "../../src/daily.js";
 // Isolated API model for interface tests; the real PostgreSQL API is exercised by test:deployment.
 test.beforeEach(async ({ page }) => {
   let progress = { version: 1, name: "Taha", attempts: [] };
@@ -9,6 +10,22 @@ test.beforeEach(async ({ page }) => {
     const path = new URL(req.url()).pathname;
     const body = req.postDataJSON();
     let status = 200;
+    let plan;
+    if (req.method() === "POST" && path === "/api/daily") {
+      const day = dayKey();
+      const plans = progress.dailyPlans || [];
+      const round = body.extra
+        ? Math.max(
+            0,
+            ...plans.filter((p) => p.day === day).map((p) => p.round),
+          ) + 1
+        : 0;
+      plan = createDailyPlan(progress, day, round);
+      if (!plans.some((p) => p.day === day && p.round === round)) {
+        progress.dailyPlans = [...plans, plan];
+        revision++;
+      }
+    }
     if (req.method() === "POST" && path === "/api/attempts") {
       if (!progress.attempts.some((a) => a.id === body.attempt.id)) {
         progress.attempts.push(body.attempt);
@@ -31,7 +48,7 @@ test.beforeEach(async ({ page }) => {
       json:
         status === 409
           ? { error: "Le carnet a changé." }
-          : { progress, revision },
+          : { progress, revision, ...(plan ? { plan } : {}) },
     });
   });
 });
@@ -316,4 +333,67 @@ test("adds an old local carnet to the shared progress without replacement", asyn
   await expect(
     page.getByRole("button", { name: "Récupérer mes progrès" }),
   ).toHaveCount(0);
+});
+test("daily adventure is visual, saved, and offers a different bonus session", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Jouer ma séance du jour" }).click();
+  const dialog = page.getByRole("dialog");
+  const plan = createDailyPlan(
+    { version: 1, name: "Taha", attempts: [] },
+    dayKey(),
+  );
+  for (const [i, q] of dailyMission(plan).questions.entries()) {
+    await expect(dialog.locator(".learning-art")).toBeVisible();
+    await expect(
+      dialog.getByText(`Question ${i + 1} sur 8`, { exact: true }),
+    ).toBeVisible();
+    if (await dialog.locator(".count-object:not(:disabled)").count()) {
+      await dialog.locator(".count-object:not(:disabled)").first().click();
+      await expect(dialog.locator(".count-object.counted")).toHaveCount(1);
+    }
+    await dialog
+      .getByRole("button", {
+        name: `${String.fromCharCode(65 + q.answer)} ${q.options[q.answer]}`,
+        exact: true,
+      })
+      .click();
+    await dialog
+      .getByRole("button", {
+        name: i === 7 ? "Voir mon trésor" : "Question suivante",
+        exact: true,
+      })
+      .click();
+  }
+  await expect(dialog.getByRole("status")).toContainText("enregistrés");
+  await dialog.getByRole("button", { name: "Mission accomplie" }).click();
+  await expect(
+    page.getByText("Séance du jour accomplie", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "3 étoiles, voir mes récompenses" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Encore une petite aventure" })
+    .click();
+  await expect(
+    dialog.getByRole("heading", { name: "Une aventure bonus", exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
+  await dialog.getByRole("button", { name: "Quitter la mission" }).click();
+  if (
+    (await page.getByRole("button", { name: "Ouvrir le menu" }).isVisible()) &&
+    !(await page.locator(".sidebar.open").count())
+  )
+    await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+  await page
+    .getByRole("button", { name: "Espace parent", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "L’entraînement quotidien" }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
 });

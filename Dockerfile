@@ -8,7 +8,7 @@ RUN --mount=type=secret,id=proxy_ca \
 
 FROM dependencies AS api
 ENV NODE_ENV=production
-COPY src/data.js src/progress.js ./src/
+COPY src/data.js src/progress.js src/daily.js src/questionBank.js ./src/
 COPY server ./server
 EXPOSE 3000
 CMD ["node", "server/index.js"]

@@ -16,6 +16,7 @@ import { createServer } from "node:net";
 import { chromium } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { missions } from "../src/data.js";
+import { dailyMission } from "../src/daily.js";
 
 const root = resolve(import.meta.dirname, "..");
 const project = `taha-check-${randomBytes(4).toString("hex")}`;
@@ -131,8 +132,21 @@ try {
     console.error(
       run("docker", [...composeArgs, "logs", "--tail", "30", "taha-app"]),
     );
-    const failedContainer = run('docker', [...composeArgs, 'ps', '--quiet', 'taha-app']);
-    if (failedContainer) console.error(run('docker', ['inspect', '--format', '{{json .State.Health.Log}}', failedContainer]));
+    const failedContainer = run("docker", [
+      ...composeArgs,
+      "ps",
+      "--quiet",
+      "taha-app",
+    ]);
+    if (failedContainer)
+      console.error(
+        run("docker", [
+          "inspect",
+          "--format",
+          "{{json .State.Health.Log}}",
+          failedContainer,
+        ]),
+      );
     throw error;
   }
   const base = `http://127.0.0.1:${port}`;
@@ -317,6 +331,41 @@ try {
   await secondPage
     .getByRole("button", { name: "6 étoiles, voir mes récompenses" })
     .waitFor({ timeout: 22000 });
+  const dailyResults = await Promise.all([
+    api("daily", "POST", {}),
+    api("daily", "POST", {}),
+  ]);
+  assert.deepEqual(dailyResults[0].body.plan, dailyResults[1].body.plan);
+  const plan = dailyResults[0].body.plan;
+  assert.equal((await api("progress")).body.progress.dailyPlans.length, 1);
+  await page.getByRole("button", { name: "Jouer ma séance du jour" }).click();
+  for (const [index, q] of dailyMission(plan).questions.entries()) {
+    await page
+      .getByRole("dialog")
+      .getByRole("button", {
+        name: `${String.fromCharCode(65 + q.answer)} ${q.options[q.answer]}`,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", {
+        name: index === 7 ? "Voir mon trésor" : "Question suivante",
+        exact: true,
+      })
+      .click();
+  }
+  await page.getByRole("button", { name: "Mission accomplie" }).click();
+  await secondPage
+    .getByRole("button", { name: "9 étoiles, voir mes récompenses" })
+    .waitFor({ timeout: 22000 });
+  const bonus = await api("daily", "POST", { extra: true });
+  assert.equal(bonus.status, 200);
+  assert.equal(bonus.body.plan.round, 1);
+  assert.notDeepEqual(bonus.body.plan.questionIds, plan.questionIds);
+  console.log(
+    "✓ Daily plans are shared, visual sessions save to PostgreSQL and bonus adventures use other questions.",
+  );
   const beforeRestart = (await api("progress")).body.progress;
   run("docker", [...composeArgs, "down", "--remove-orphans"]);
   run("docker", [
@@ -331,7 +380,7 @@ try {
   assert.deepEqual((await api("progress")).body.progress, beforeRestart);
   await secondPage.reload();
   await secondPage
-    .getByRole("button", { name: "6 étoiles, voir mes récompenses" })
+    .getByRole("button", { name: "9 étoiles, voir mes récompenses" })
     .waitFor();
   console.log(
     "✓ A separate device sees shared progress; recreating all containers preserves the PostgreSQL volume.",

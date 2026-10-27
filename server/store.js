@@ -2,6 +2,7 @@ import pg from "pg";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { emptyProgress, validateProgress } from "../src/progress.js";
+import { DAILY_ID, createDailyPlan, dayKey } from "../src/daily.js";
 export class ConflictError extends Error {}
 export async function createStore() {
   const secretFile =
@@ -84,9 +85,21 @@ export async function createStore() {
         attempts: [attempt],
       }).attempts[0];
       return change(({ progress }) => {
+        if (clean.missionId === DAILY_ID) {
+          const plan = createDailyPlan(progress, clean.day, clean.round);
+          if (
+            JSON.stringify(plan.questionIds) !==
+            JSON.stringify(clean.questionIds)
+          )
+            throw new ConflictError(
+              "Cette séance ne correspond pas au carnet. Rechargez la page.",
+            );
+        }
         const existing = progress.attempts.find((a) => a.id === clean.id);
         if (existing) {
           if (
+            JSON.stringify(existing.questionIds) !==
+              JSON.stringify(clean.questionIds) ||
             existing.missionId !== clean.missionId ||
             existing.date !== clean.date ||
             JSON.stringify(existing.answers) !== JSON.stringify(clean.answers)
@@ -97,6 +110,56 @@ export async function createStore() {
           return null;
         }
         return { ...progress, attempts: [...progress.attempts, clean] };
+      });
+    },
+    daily(extra = false) {
+      const day = dayKey();
+      return change(({ progress }) => {
+        let round = 0;
+        const plans = progress.dailyPlans || [];
+        const completed = progress.attempts.filter(
+          (a) => a.missionId === DAILY_ID && a.day === day,
+        );
+        if (extra) {
+          if (!completed.some((a) => a.round === 0))
+            throw new ConflictError("Termine d’abord l’aventure du jour.");
+          const unfinished = plans
+            .filter(
+              (p) =>
+                p.day === day &&
+                p.round > 0 &&
+                !completed.some((a) => a.round === p.round),
+            )
+            .sort((a, b) => a.round - b.round)[0];
+          round =
+            unfinished?.round ??
+            Math.max(
+              0,
+              ...plans.filter((p) => p.day === day).map((p) => p.round),
+              ...completed.map((a) => a.round),
+            ) + 1;
+          if (round > 9)
+            throw new ConflictError(
+              "Dix aventures pour aujourd’hui, c’est déjà beaucoup ! À demain pour la suite.",
+            );
+        }
+        const plan = createDailyPlan(progress, day, round);
+        if (plans.some((p) => p.day === day && p.round === round)) return null;
+        return { ...progress, dailyPlans: [...plans, plan] };
+      }).then((result) => {
+        const plans = result.progress.dailyPlans.filter((p) => p.day === day);
+        const completed = result.progress.attempts.filter(
+          (a) => a.missionId === DAILY_ID && a.day === day,
+        );
+        const plan = extra
+          ? plans
+              .filter(
+                (p) =>
+                  p.round > 0 && !completed.some((a) => a.round === p.round),
+              )
+              .sort((a, b) => a.round - b.round)[0]
+          : plans.find((p) => p.round === 0);
+        return { ...result, plan };
       });
     },
     rename(name) {

@@ -41,6 +41,8 @@ export async function createApp() {
         chunks.push(chunk);
       }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      if (req.method === "POST" && path === "/api/daily")
+        return send(200, await store.daily(body.extra === true));
       if (req.method === "POST" && path === "/api/attempts")
         return send(200, await store.addAttempt(body.attempt));
       if (req.method === "PATCH" && path === "/api/profile")

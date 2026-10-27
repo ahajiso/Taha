@@ -35,6 +35,7 @@ import { subjects, missions, years } from "./data.js";
 import {
   validateProgress,
   scoreAttempt,
+  attemptMission,
   starsFor,
   missionStats,
   totalStars,
@@ -45,6 +46,9 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/nunito";
 import "./styles.css";
 import { useProgress } from "./useProgress.js";
+import { DAILY_ID, skillSummary, dayKey } from "./daily.js";
+import { questionBank } from "./questionBank.js";
+import { DailyAdventure, LearningArt, QuestPath } from "./LearningArt.jsx";
 
 const icons = {
   book: BookOpen,
@@ -192,11 +196,24 @@ function App() {
     pendingCount,
     revision,
     saveAttempt,
+    startDaily,
     rename,
     replace,
     migrate,
     retry,
   } = useProgress();
+  const [dailyBusy, setDailyBusy] = useState(false);
+  async function openDaily(extra = false) {
+    if (dailyBusy) return;
+    setDailyBusy(true);
+    try {
+      setActiveMission(await startDaily(extra));
+    } catch (error) {
+      setNotice(error.message);
+    } finally {
+      setDailyBusy(false);
+    }
+  }
   const [page, setPage] = useState("home");
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [activeMission, setActiveMission] = useState(null);
@@ -446,6 +463,12 @@ function App() {
                   À ton rythme, chaque jour
                 </div>
               </div>
+              <DailyAdventure
+                name={progress.name}
+                attempts={attempts}
+                onStart={openDaily}
+                busy={dailyBusy}
+              />
               <section className="hero">
                 <div className="hero-copy">
                   <span className="hero-label">
@@ -498,8 +521,15 @@ function App() {
                 <Stat
                   icon={<Flag />}
                   color="green"
-                  value={completed}
-                  label="Missions accomplies"
+                  value={
+                    completed +
+                    new Set(
+                      attempts
+                        .filter((a) => a.missionId === DAILY_ID)
+                        .map((a) => `${a.day}:${a.round}`),
+                    ).size
+                  }
+                  label="Aventures accomplies"
                   detail={`${missions.length} aventures à explorer`}
                 />
                 <Stat
@@ -724,7 +754,7 @@ function App() {
                 </div>
                 <span className="rewards-total">
                   {stars}
-                  <small> / {missions.length * 3}</small>
+                  <small> étoiles</small>
                 </span>
               </div>
               <div className="badge-grid">
@@ -801,6 +831,45 @@ function App() {
                   detail="Toutes les sessions confondues"
                 />
               </div>
+              <section className="panel daily-parent">
+                <span className="eyebrow">UN PEU CHAQUE JOUR</span>
+                <h2>L’entraînement quotidien</h2>
+                <p>
+                  {attempts.filter((a) => a.missionId === DAILY_ID).length}{" "}
+                  séance(s) terminée(s) · {questionBank.length} questions et
+                  variantes disponibles. Une séance mêle français, maths et
+                  découverte ; elle réintroduit les erreurs et ajuste la
+                  difficulté selon les 12 dernières réponses de chaque notion.
+                </p>
+                <div className="skill-table">
+                  {skillSummary(attempts).map((stat) => (
+                    <div className="skill-row" key={stat.id}>
+                      <div>
+                        <strong>{stat.label}</strong>
+                        <span>
+                          {stat.seen
+                            ? `${stat.correct} bonnes réponses sur les ${stat.seen} dernières questions`
+                            : "Pas encore exploré"}
+                        </span>
+                      </div>
+                      <span
+                        className={`skill-status ${stat.seen && stat.ratio < 0.65 ? "practiced" : stat.seen ? "mastered" : ""}`}
+                      >
+                        {stat.seen
+                          ? stat.ratio < 0.65
+                            ? "À revoir ensemble"
+                            : "En progression"
+                          : "À découvrir"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p className="small-note">
+                  La séance du jour reste la même sur tous les appareils. Les
+                  nouvelles séances sont proposées au changement de date, à
+                  l’heure de Paris. Les séances bonus sont facultatives.
+                </p>
+              </section>
               <section className="panel">
                 <h2>Les notions, matière par matière</h2>
                 <div className="skill-table">
@@ -856,7 +925,9 @@ function App() {
                           </span>
                           <div>
                             <strong>
-                              {missions.find((m) => m.id === a.missionId).title}
+                              {a.missionId === DAILY_ID
+                                ? `${a.round ? "Aventure bonus" : "Aventure du jour"} · ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(a.day))}`
+                                : attemptMission(a).title}
                             </strong>
                             <span>
                               {new Intl.DateTimeFormat("fr-FR", {
@@ -1227,6 +1298,13 @@ function Exercise({ mission, name, onClose, onFinish }) {
         missionId: mission.id,
         date: new Date().toISOString(),
         answers: updated,
+        ...(mission.id === DAILY_ID
+          ? {
+              day: mission.day,
+              round: mission.round,
+              questionIds: mission.questionIds,
+            }
+          : {}),
       };
       setSaving(true);
       const outcome = await onFinish(attempt);
@@ -1256,7 +1334,7 @@ function Exercise({ mission, name, onClose, onFinish }) {
     <Dialog
       title={mission.title}
       onClose={requestClose}
-      className="exercise-dialog"
+      className={`exercise-dialog ${mission.id === DAILY_ID ? "daily-exercise" : ""}`}
     >
       {confirmExit ? (
         <div className="exit-confirm">
@@ -1332,6 +1410,15 @@ function Exercise({ mission, name, onClose, onFinish }) {
         </div>
       ) : (
         <>
+          {mission.id === DAILY_ID && (
+            <>
+              <QuestPath index={index} length={mission.questions.length} />
+              <span className="quest-subject">
+                {subjects.find((s) => s.id === question.subject)?.name} · Défi{" "}
+                {index + 1}
+              </span>
+            </>
+          )}
           <div className="exercise-top">
             <span>
               Question {index + 1} sur {mission.questions.length}
@@ -1352,6 +1439,7 @@ function Exercise({ mission, name, onClose, onFinish }) {
             <h3 ref={heading} tabIndex={-1}>
               {question.prompt}
             </h3>
+            <LearningArt key={`${mission.id}-${index}`} question={question} />
             {question.visual && (
               <div className="question-visual">{question.visual}</div>
             )}

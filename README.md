@@ -9,7 +9,7 @@ git clone https://github.com/ahajiso/Taha.git
 cd Taha
 ```
 
-Suivre le [guide Mac mini, OVH et Nginx Proxy Manager](deploy/MAC_MINI.md), préparé pour **taha.hodhod.fr**. Docker réutilise l’image `postgres:17` déjà présente et crée un conteneur et un volume dédiés à l’application. Les bases des autres services ne sont pas utilisées.
+Pour l’installation actuelle, suivre le [guide Mac mini et Tailscale](deploy/TAILSCALE.md). Le site reste privé dans le réseau Tailscale, avec HTTPS sur le port 8443. Le [guide OVH et Nginx Proxy Manager](deploy/MAC_MINI.md) reste disponible pour une autre configuration. Docker réutilise l’image `postgres:17` déjà présente et crée un conteneur et un volume dédiés à l’application. Les bases des autres services ne sont pas utilisées.
 
 ## Développer
 
@@ -29,6 +29,14 @@ Le mot de passe PostgreSQL est lu depuis `deploy/secrets/database-password`, jam
 Dans l’environnement cloud, utiliser `npm ci --cache /workspace/.npm-cache` si le cache du compte n’est pas accessible. Derrière un proxy avec son autorité de certification propre, le Dockerfile accepte le secret de compilation BuildKit `proxy_ca`, sans le conserver dans les images.
 
 `npm run build` compile l’interface. Le déploiement complet utilise les deux cibles `api` et `web` du Dockerfile ainsi que PostgreSQL ; héberger uniquement `dist/` ne suffit plus à enregistrer le carnet.
+
+## Entraînement quotidien
+
+Une séance de 8 défis est proposée chaque jour à partir de 891 questions et variantes : français, maths, découverte du monde et anglais ou arts. Le parcours illustré comprend des objets à toucher pour compter, des images, des morceaux de mots et des suites visuelles. Le jardin de la semaine se remplit au fil des séances.
+
+La sélection mélange nouveautés et révisions à partir des erreurs et réussites récentes. Le niveau progresse selon les 12 dernières réponses de chaque notion. Le serveur conserve le plan du jour pour que tous les appareils retrouvent les mêmes questions ; les séances changent à minuit, heure de Paris. Les révisions sont intentionnelles, la banque est finie et ne dépend pas d’un service d’IA. Des aventures bonus facultatives sont disponibles après la séance du jour. Voir le [fonctionnement détaillé](deploy/TAILSCALE.md).
+
+Les anciens résultats et exports restent compatibles. Chaque nouvelle session enregistre ses identifiants de questions, sa date et son numéro de séance ; les réponses historiques restent interprétables grâce aux identifiants stables de la banque v1.
 
 ## Fonctionnalités
 
@@ -80,6 +88,8 @@ Les tests utilisent `/usr/bin/chromium` lorsqu’il est disponible. Ailleurs, in
 ## Organisation
 
 - `src/data.js` : matières et missions, avec identifiants stables.
+- `src/questionBank.js` et `src/daily.js` : banque versionnée, sélection quotidienne et révisions.
+- `src/LearningArt.jsx` : défis visuels et parcours du jardin.
 - `src/progress.js` : validation des sauvegardes et calcul des récompenses.
 - `src/useProgress.js` : carnet partagé, copie locale, sessions en attente et synchronisation.
 - `src/main.jsx` et `src/styles.css` : interface et exercices.

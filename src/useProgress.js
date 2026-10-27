@@ -1,3 +1,4 @@
+import { dailyMission, dayKey } from "./daily.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { emptyProgress, STORAGE_KEY, validateProgress } from "./progress.js";
 const CACHE_KEY = "taha-server-cache-v1";
@@ -148,6 +149,31 @@ export function useProgress() {
     const saved = await flush();
     return { saved, durable: !storageProblem.current };
   };
+  const startDaily = async (extra = false) => {
+    try {
+      const payload = await request("daily", "POST", { extra });
+      accept(payload);
+      setStatus("saved");
+      return dailyMission(payload.plan);
+    } catch (error) {
+      const plan = server.current.progress.dailyPlans
+        ?.filter(
+          (p) => p.day === dayKey() && (extra ? p.round > 0 : p.round === 0),
+        )
+        .find(
+          (p) =>
+            !extra ||
+            !server.current.progress.attempts.some(
+              (a) =>
+                a.missionId === "daily-v1" &&
+                a.day === p.day &&
+                a.round === p.round,
+            ),
+        );
+      if (plan) return dailyMission(plan);
+      throw error;
+    }
+  };
   const rename = async (name) => {
     accept(await request("profile", "PATCH", { name }));
     setStatus("saved");
@@ -184,6 +210,7 @@ export function useProgress() {
     pendingCount,
     revision: server.current.revision,
     saveAttempt,
+    startDaily,
     rename,
     replace,
     migrate,
