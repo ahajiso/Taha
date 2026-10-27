@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { emptyProgress, STORAGE_KEY, validateProgress } from "./progress.js";
+const CACHE_KEY = "taha-server-cache-v1";
+const PENDING_KEY = "taha-pending-attempts-v1";
+function localRead(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? validateProgress(JSON.parse(raw)) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+export function useProgress() {
+  const [progress, setProgress] = useState(() =>
+    localRead(CACHE_KEY, emptyProgress()),
+  );
+  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState("loading");
+  const [warning, setWarning] = useState("");
+  const [legacy, setLegacy] = useState(() => localRead(STORAGE_KEY, null));
+  const server = useRef({
+    revision: -1,
+    progress: localRead(CACHE_KEY, emptyProgress()),
+  });
+  const pending = useRef(localRead(PENDING_KEY, emptyProgress()).attempts);
+  const flushing = useRef(null);
+  const storageProblem = useRef(false);
+  const [pendingCount, setPendingCount] = useState(pending.current.length);
+  const publish = useCallback(() => {
+    const data = server.current.progress;
+    const ids = new Set(data.attempts.map((a) => a.id));
+    setProgress({
+      ...data,
+      attempts: [
+        ...data.attempts,
+        ...pending.current.filter((a) => !ids.has(a.id)),
+      ],
+    });
+    setPendingCount(pending.current.length);
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+      localStorage.setItem(
+        PENDING_KEY,
+        JSON.stringify({ ...emptyProgress(), attempts: pending.current }),
+      );
+    } catch {
+      storageProblem.current = true;
+      setWarning(
+        "La copie de secours de ce navigateur est inaccessible. En cas de coupure du serveur, gardez la page ouverte et exportez les progrès avant de quitter.",
+      );
+    }
+  }, []);
+  const accept = useCallback(
+    (payload) => {
+      if (payload.revision >= server.current.revision)
+        server.current = {
+          revision: payload.revision,
+          progress: validateProgress(payload.progress),
+        };
+      publish();
+    },
+    [publish],
+  );
+  async function request(path, method = "GET", body) {
+    const response = await fetch(`/api/${path}`, {
+      method,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(12000),
+    });
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("Le serveur du carnet est indisponible.");
+    }
+    if (!response.ok)
+      throw new Error(data.error || "Le serveur du carnet est indisponible.");
+    return data;
+  }
+  const flush = useCallback(async () => {
+    if (flushing.current) return flushing.current;
+    const work = (async () => {
+      try {
+        setStatus("saving");
+        while (pending.current.length) {
+          const attempt = pending.current[0];
+          const payload = await request("attempts", "POST", { attempt });
+          pending.current = pending.current.filter((a) => a.id !== attempt.id);
+          accept(payload);
+        }
+        setStatus("saved");
+        return true;
+      } catch {
+        setStatus("offline");
+        publish();
+        return false;
+      }
+    })();
+    flushing.current = work;
+    try {
+      return await work;
+    } finally {
+      flushing.current = null;
+    }
+  }, [accept, publish]);
+  const refresh = useCallback(async () => {
+    try {
+      accept(await request("progress"));
+      setReady(true);
+      if (pending.current.length) await flush();
+      else setStatus("saved");
+    } catch {
+      setStatus("offline");
+      setReady(true);
+    }
+  }, [accept, flush]);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) validateProgress(JSON.parse(raw));
+    } catch {
+      setWarning(
+        "La sauvegarde locale est illisible ou inaccessible. Elle a été préservée. Vous pouvez importer une sauvegarde valide depuis l’espace parent.",
+      );
+    }
+    refresh();
+    const interval = setInterval(refresh, 15000);
+    const foreground = () => {
+      if (document.visibilityState !== "hidden") refresh();
+    };
+    window.addEventListener("focus", foreground);
+    window.addEventListener("online", foreground);
+    document.addEventListener("visibilitychange", foreground);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", foreground);
+      window.removeEventListener("online", foreground);
+      document.removeEventListener("visibilitychange", foreground);
+    };
+  }, [refresh]);
+  const saveAttempt = async (attempt) => {
+    if (!pending.current.some((a) => a.id === attempt.id))
+      pending.current.push(attempt);
+    publish();
+    const saved = await flush();
+    return { saved, durable: !storageProblem.current };
+  };
+  const rename = async (name) => {
+    accept(await request("profile", "PATCH", { name }));
+    setStatus("saved");
+  };
+  const replace = async (data, expectedRevision) => {
+    if (pending.current.length)
+      throw new Error(
+        "Attendez l’enregistrement des sessions en attente avant de remplacer le carnet.",
+      );
+    accept(
+      await request("progress", "PUT", { progress: data, expectedRevision }),
+    );
+    setStatus("saved");
+  };
+  const migrate = async () => {
+    if (!legacy) return;
+    for (const attempt of legacy.attempts)
+      if (!pending.current.some((a) => a.id === attempt.id))
+        pending.current.push(attempt);
+    publish();
+    if (await flush()) {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {}
+      setLegacy(null);
+    }
+  };
+  return {
+    progress,
+    ready,
+    status,
+    warning,
+    legacy,
+    pendingCount,
+    revision: server.current.revision,
+    saveAttempt,
+    rename,
+    replace,
+    migrate,
+    retry: refresh,
+  };
+}

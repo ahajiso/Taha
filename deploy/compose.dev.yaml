@@ -1,0 +1,5 @@
+# Development only: PostgreSQL is exposed on the loopback interface, never on the LAN.
+services:
+  taha-db:
+    ports:
+      - "127.0.0.1:5433:5432"

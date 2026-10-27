@@ -1,0 +1,13 @@
+# Attach the app to an existing Docker reverse-proxy network.
+# The proxy's upstream is http://taha-explorateurs:8080.
+services:
+  taha-app:
+    networks:
+      default:
+      proxy:
+        aliases:
+          - taha-explorateurs
+networks:
+  proxy:
+    external: true
+    name: ${TAHA_PROXY_NETWORK:?Set TAHA_PROXY_NETWORK to the existing proxy network name}

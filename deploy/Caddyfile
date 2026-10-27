@@ -1,0 +1,40 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	# Deliberately contains no application or user data.
+	handle /healthz {
+		rewrite * /api/health
+		reverse_proxy taha-api:3000
+	}
+
+	handle {
+		# Missing credentials cause startup to fail, rather than opening access.
+		basic_auth {
+			import /run/secrets/access_users
+		}
+
+		root * /srv
+		encode zstd gzip
+		header {
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "no-referrer"
+			X-Frame-Options "DENY"
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			-Server
+		}
+		@document path / /index.html
+		header @document Cache-Control "no-cache"
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		handle /api/* {
+			reverse_proxy taha-api:3000
+		}
+		handle {
+			file_server
+		}
+	}
+}

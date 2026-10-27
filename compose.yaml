@@ -1,0 +1,99 @@
+name: taha-explorateurs
+services:
+  taha-db:
+    image: ${TAHA_POSTGRES_IMAGE:-postgres:17}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: taha
+      POSTGRES_DB: taha
+      POSTGRES_PASSWORD_FILE: /run/secrets/database_password
+      PGDATA: /var/lib/postgresql/data/pgdata
+    secrets:
+      - database_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taha -d taha"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  taha-api:
+    image: taha-api:local
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment:
+      TAHA_API_HOST: 0.0.0.0
+      TAHA_API_PORT: 3000
+      PGHOST: taha-db
+      PGPORT: 5432
+      PGUSER: taha
+      PGDATABASE: ${TAHA_DATABASE_NAME:-taha}
+      TAHA_DATABASE_PASSWORD_FILE: /run/secrets/database_password
+    secrets:
+      - database_password
+    depends_on:
+      taha-db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+  taha-app:
+    environment:
+      NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1},taha-api,taha-db"
+      no_proxy: "${no_proxy:-localhost,127.0.0.1},taha-api,taha-db"
+    image: taha-explorateurs:local
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TAHA_PORT:-8787}:8080"
+    secrets:
+      - access_users
+    depends_on:
+      taha-api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/config, /data, /tmp]
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-Y",
+          "off",
+          "-T",
+          "3",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8080/healthz",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+secrets:
+  access_users:
+    file: ./deploy/secrets/access-users.caddy
+  database_password:
+    file: ./deploy/secrets/database-password
+volumes:
+  postgres_data:

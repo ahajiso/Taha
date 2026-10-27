@@ -1,0 +1,405 @@
+// Integration check for the built Docker image. No real credentials are used.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  writeFile,
+  stat,
+  rm,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { randomBytes } from "node:crypto";
+import { createServer } from "node:net";
+import { chromium } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { missions } from "../src/data.js";
+
+const root = resolve(import.meta.dirname, "..");
+const project = `taha-check-${randomBytes(4).toString("hex")}`;
+const network = `${project}-proxy`;
+const temp = await mkdtemp(join(tmpdir(), "taha-deployment-"));
+const password = randomBytes(24).toString("base64url");
+let started = false;
+let networkCreated = false;
+let browser;
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 300000,
+    ...options,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0)
+    throw new Error(`${command} ${args[0]} failed: ${result.stderr}`);
+  return result.stdout.trim();
+}
+let composeArgs;
+try {
+  // Exercise the same credential-creation script the Mac owner will run.
+  await mkdir(join(temp, "deploy"));
+  const accessScript = join(temp, "deploy/create-access.sh");
+  await writeFile(
+    accessScript,
+    await readFile(join(root, "deploy/create-access.sh")),
+  );
+  const output = run("bash", [accessScript], {
+    input: `${password}\n${password}\n`,
+  });
+  assert.ok(!output.includes(password));
+  const databaseSecret = join(temp, "deploy/secrets/database-password");
+  await writeFile(databaseSecret, randomBytes(32).toString("hex"), {
+    mode: 0o600,
+  });
+  const usersFile = join(temp, "deploy/secrets/access-users.caddy");
+  const users = await readFile(usersFile, "utf8");
+  assert.match(users, /^parent \$2[aby]\$/);
+  assert.ok(!users.includes(password));
+  assert.equal((await stat(usersFile)).mode & 0o777, 0o600);
+  const repeat = spawnSync("bash", [accessScript], { encoding: "utf8" });
+  assert.equal(repeat.status, 1);
+  assert.equal(await readFile(usersFile, "utf8"), users);
+  console.log(
+    "✓ Credential script creates a private bcrypt file and preserves existing access.",
+  );
+
+  const missing = spawnSync(
+    "docker",
+    [
+      "run",
+      "--rm",
+      "--entrypoint",
+      "caddy",
+      "taha-explorateurs:local",
+      "validate",
+      "--config",
+      "/etc/caddy/Caddyfile",
+    ],
+    { encoding: "utf8" },
+  );
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /access_users|access.users/);
+  console.log("✓ Missing access configuration fails closed.");
+
+  const server = createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const port = server.address().port;
+  await new Promise((resolve) => server.close(resolve));
+  const override = join(temp, "compose.override.json");
+  await writeFile(
+    override,
+    JSON.stringify({
+      secrets: {
+        access_users: { file: usersFile },
+        database_password: { file: databaseSecret },
+      },
+    }),
+  );
+  composeArgs = [
+    "compose",
+    "--project-name",
+    project,
+    "-f",
+    join(root, "compose.yaml"),
+    "-f",
+    join(root, "deploy/compose.proxy.yaml"),
+    "-f",
+    override,
+  ];
+  process.env.TAHA_PORT = String(port);
+  process.env.TAHA_PROXY_NETWORK = network;
+  run("docker", ["network", "create", network]);
+  networkCreated = true;
+  started = true;
+  try {
+    run("docker", [
+      ...composeArgs,
+      "up",
+      "-d",
+      "--no-build",
+      "--wait",
+      "--wait-timeout",
+      "90",
+    ]);
+  } catch (error) {
+    console.error(
+      run("docker", [...composeArgs, "logs", "--tail", "30", "taha-app"]),
+    );
+    const failedContainer = run('docker', [...composeArgs, 'ps', '--quiet', 'taha-app']);
+    if (failedContainer) console.error(run('docker', ['inspect', '--format', '{{json .State.Health.Log}}', failedContainer]));
+    throw error;
+  }
+  const base = `http://127.0.0.1:${port}`;
+  const auth = `Basic ${Buffer.from(`parent:${password}`).toString("base64")}`;
+  let response = await fetch(base);
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("www-authenticate"), /Basic/);
+  assert.equal(
+    (
+      await fetch(base, {
+        headers: { Authorization: "Basic cGFyZW50OmluY29ycmVjdA==" },
+      })
+    ).status,
+    401,
+  );
+  assert.equal((await fetch(`${base}/healthz`)).status, 200);
+  response = await fetch(base, { headers: { Authorization: auth } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-cache");
+  assert.match(
+    response.headers.get("content-security-policy"),
+    /script-src 'self'/,
+  );
+  const html = await response.text();
+  const asset = html.match(/src="(\/assets\/[^\"]+\.js)"/)[1];
+  assert.equal((await fetch(`${base}${asset}`)).status, 401);
+  const bundle = await fetch(`${base}${asset}`, {
+    headers: { Authorization: auth },
+  });
+  assert.equal(bundle.status, 200);
+  assert.match(bundle.headers.get("cache-control"), /immutable/);
+  const binding = run("docker", [...composeArgs, "port", "taha-app", "8080"]);
+  assert.match(binding, /^127\.0\.0\.1:/);
+  const healthyFromProxy = run("docker", [
+    "run",
+    "--rm",
+    "--network",
+    network,
+    "-e",
+    "NO_PROXY=taha-explorateurs",
+    "-e",
+    "no_proxy=taha-explorateurs",
+    "--entrypoint",
+    "wget",
+    "caddy:2.10.2-alpine",
+    "-Y",
+    "off",
+    "-T",
+    "3",
+    "-q",
+    "-O",
+    "-",
+    "http://taha-explorateurs:8080/healthz",
+  ]);
+  assert.equal(JSON.parse(healthyFromProxy).status, "ok");
+  console.log(
+    "✓ Compose is healthy; loopback binding and proxy-network alias work.",
+  );
+  console.log(
+    "✓ Anonymous and incorrect access are refused; HTML and assets require authentication.",
+  );
+
+  const executablePath =
+    process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
+    (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined);
+  const api = async (path, method = "GET", data) => {
+    const response = await fetch(`${base}/api/${path}`, {
+      method,
+      headers: {
+        Authorization: auth,
+        ...(data ? { "Content-Type": "application/json" } : {}),
+      },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  assert.equal((await fetch(`${base}/api/progress`)).status, 401);
+  const initial = (await api("progress")).body;
+  const makeAttempt = (m) => ({
+    id: crypto.randomUUID(),
+    missionId: m.id,
+    date: new Date().toISOString(),
+    answers: m.questions.map((q) => q.answer),
+  });
+  const simultaneous = [makeAttempt(missions[0]), makeAttempt(missions[1])];
+  const added = await Promise.all(
+    simultaneous.map((attempt) => api("attempts", "POST", { attempt })),
+  );
+  assert.ok(added.every((r) => r.status === 200));
+  const merged = (await api("progress")).body;
+  assert.equal(merged.progress.attempts.length, 2);
+  const duplicate = await api("attempts", "POST", { attempt: simultaneous[0] });
+  assert.equal(duplicate.body.revision, merged.revision);
+  const conflict = await api("progress", "PUT", {
+    progress: initial.progress,
+    expectedRevision: initial.revision,
+  });
+  assert.equal(conflict.status, 409);
+  assert.equal((await api("progress")).body.progress.attempts.length, 2);
+  assert.equal(
+    (await api("attempts", "POST", { attempt: { id: "bad" } })).status,
+    400,
+  );
+  const csrf = await fetch(`${base}/api/profile`, {
+    method: "PATCH",
+    headers: {
+      Authorization: auth,
+      "Content-Type": "application/json",
+      Origin: "https://elsewhere.invalid",
+    },
+    body: JSON.stringify({ name: "Wrong" }),
+  });
+  assert.equal(csrf.status, 403);
+  await api("progress", "PUT", {
+    progress: initial.progress,
+    expectedRevision: merged.revision,
+  });
+  console.log(
+    "✓ PostgreSQL preserves concurrent sessions, deduplicates retries and rejects stale imports.",
+  );
+
+  browser = await chromium.launch({ executablePath, headless: true });
+  const context = await browser.newContext({
+    httpCredentials: { username: "parent", password },
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(base);
+  await page.getByRole("heading", { name: "Bonjour Taha" }).waitFor();
+  await page.getByRole("button", { name: "C’est parti !" }).click();
+  for (const [index, question] of missions[0].questions.entries()) {
+    await page
+      .getByRole("dialog")
+      .getByRole("button", {
+        name: `${String.fromCharCode(65 + question.answer)} ${question.options[question.answer]}`,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", {
+        name: index === 3 ? "Voir mon trésor" : "Question suivante",
+        exact: true,
+      })
+      .click();
+  }
+  await page.getByRole("button", { name: "Mission accomplie" }).click();
+  await page.reload();
+  await page
+    .getByRole("button", { name: "3 étoiles, voir mes récompenses" })
+    .waitFor();
+  assert.deepEqual(errors, []);
+  console.log(
+    "✓ Authenticated browser completes a mission and retains progress after reload.",
+  );
+  const secondContext = await browser.newContext({
+    httpCredentials: { username: "parent", password },
+    viewport: { width: 768, height: 1024 },
+  });
+  const secondPage = await secondContext.newPage();
+  await secondPage.goto(base);
+  await secondPage
+    .getByRole("button", { name: "3 étoiles, voir mes récompenses" })
+    .waitFor();
+  await page.getByRole("button", { name: "C’est parti !" }).click();
+  for (const [index, question] of missions[1].questions.entries()) {
+    await page
+      .getByRole("dialog")
+      .getByRole("button", {
+        name: `${String.fromCharCode(65 + question.answer)} ${question.options[question.answer]}`,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", {
+        name: index === 3 ? "Voir mon trésor" : "Question suivante",
+        exact: true,
+      })
+      .click();
+  }
+  await page.getByRole("button", { name: "Mission accomplie" }).click();
+  await secondPage
+    .getByRole("button", { name: "6 étoiles, voir mes récompenses" })
+    .waitFor({ timeout: 22000 });
+  const beforeRestart = (await api("progress")).body.progress;
+  run("docker", [...composeArgs, "down", "--remove-orphans"]);
+  run("docker", [
+    ...composeArgs,
+    "up",
+    "-d",
+    "--no-build",
+    "--wait",
+    "--wait-timeout",
+    "90",
+  ]);
+  assert.deepEqual((await api("progress")).body.progress, beforeRestart);
+  await secondPage.reload();
+  await secondPage
+    .getByRole("button", { name: "6 étoiles, voir mes récompenses" })
+    .waitFor();
+  console.log(
+    "✓ A separate device sees shared progress; recreating all containers preserves the PostgreSQL volume.",
+  );
+  const dump = spawnSync(
+    "docker",
+    [
+      ...composeArgs,
+      "exec",
+      "-T",
+      "taha-db",
+      "pg_dump",
+      "-U",
+      "taha",
+      "-d",
+      "taha",
+      "-Fc",
+    ],
+    { cwd: root, maxBuffer: 32 * 1024 * 1024 },
+  );
+  assert.equal(dump.status, 0);
+  run("docker", [
+    ...composeArgs,
+    "exec",
+    "-T",
+    "taha-db",
+    "createdb",
+    "-U",
+    "taha",
+    "taha_restore",
+  ]);
+  run(
+    "docker",
+    [
+      ...composeArgs,
+      "exec",
+      "-T",
+      "taha-db",
+      "pg_restore",
+      "-U",
+      "taha",
+      "-d",
+      "taha_restore",
+      "--exit-on-error",
+    ],
+    { input: dump.stdout },
+  );
+  const restored = run("docker", [
+    ...composeArgs,
+    "exec",
+    "-T",
+    "taha-db",
+    "psql",
+    "-U",
+    "taha",
+    "-d",
+    "taha_restore",
+    "-Atc",
+    "SELECT document FROM carnet WHERE id=1",
+  ]);
+  assert.deepEqual(JSON.parse(restored), beforeRestart);
+  console.log(
+    "✓ A PostgreSQL dump restores the same progress into a separate database.",
+  );
+} finally {
+  await browser?.close();
+  if (started)
+    run("docker", [...composeArgs, "down", "--remove-orphans", "--volumes"]);
+  if (networkCreated) run("docker", ["network", "rm", network]);
+  await rm(temp, { recursive: true, force: true });
+}
