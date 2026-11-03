@@ -29,7 +29,7 @@ export function LearningArt({ question }) {
                 className={`count-object ${i >= size - removed ? "removed" : ""} ${touched.includes(i) ? "counted" : ""}`}
                 disabled={i >= size - removed}
                 onClick={() => toggle(i)}
-                aria-label={`${art.symbol === "🍎" ? "Pomme" : "Noisette"} ${i + 1}${touched.includes(i) ? ", comptée" : ""}`}
+                aria-label={`${{ "🍎": "Pomme", "🌰": "Noisette", "🐟": "Poisson", "🌷": "Fleur", "🎈": "Ballon", "🪙": "Pièce" }[art.symbol] || "Objet"} ${i + 1}${touched.includes(i) ? ", comptée" : ""}`}
                 aria-pressed={touched.includes(i)}
               >
                 <span aria-hidden="true">{art.symbol}</span>
@@ -198,12 +198,13 @@ export function DailyAdventure({ name, attempts, onStart, busy }) {
         <p>
           {done
             ? "Ton aventure du jour est terminée. Reviens demain pour un nouveau voyage, ou joue encore un peu."
-            : "8 défis pour lire, compter et explorer. Renard t’accompagne, une découverte à la fois."}
+            : "8 défis pour résoudre, lire, écrire et observer. Renard t’accompagne, une découverte à la fois."}
         </p>
         <div className="daily-pills">
           <span>📖 Je lis</span>
           <span>🍎 Je compte</span>
-          <span>🌍 Je découvre</span>
+          <span>✏️ J’écris</span>
+          <span>🔬 J’observe</span>
         </div>
         <button
           className="button daily-play"
@@ -224,7 +225,7 @@ export function DailyAdventure({ name, attempts, onStart, busy }) {
             </>
           ) : (
             <>
-              <Leaf size={15} /> Environ 10 minutes, sans chronomètre
+              <Leaf size={15} /> Environ 10 à 15 minutes, sans chronomètre
             </>
           )}
         </span>

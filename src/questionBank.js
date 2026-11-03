@@ -1,3 +1,4 @@
+import { workshopQuestions } from "./workshops.js";
 // Stable IDs and content: keep v1 items unchanged so past answers remain readable.
 const bank = [];
 function add(
@@ -640,9 +641,14 @@ for (let i = 0; i < 12; i++) {
     { type: "pattern", values: pattern },
   );
 }
+bank.push(...workshopQuestions);
 export const questionBank = bank;
 export const questionById = new Map(bank.map((q) => [q.id, q]));
 export const skills = {
+  "lecture-jeu": "Lire, jouer et comprendre",
+  problemes: "Résoudre un petit problème",
+  ecriture: "Écrire et inventer",
+  sciences: "Observer et comprendre les sciences",
   sons: "Écouter les sons",
   lecture: "Lire et comprendre",
   nombres: "Se repérer dans les nombres",

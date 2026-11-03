@@ -1,3 +1,9 @@
+import {
+  needsResponse,
+  validResponse,
+  answerForResponse,
+  assessedQuestions,
+} from "./responses.js";
 import { missions } from "./data.js";
 import {
   DAILY_ID,
@@ -51,6 +57,25 @@ export function validateProgress(value) {
       )
     )
       throw new Error("Cette sauvegarde contient une activité invalide.");
+    if (
+      a.responses !== undefined &&
+      (!Array.isArray(a.responses) ||
+        a.responses.length !== a.answers.length ||
+        a.responses.some(
+          (r) => r !== null && (typeof r !== "string" || r.length > 240),
+        ))
+    )
+      throw new Error("Cette sauvegarde contient une réponse écrite invalide.");
+    m.questions.forEach((q, i) => {
+      if (
+        needsResponse(q) &&
+        (!validResponse(q, a.responses?.[i]) ||
+          answerForResponse(q, a.responses[i]) !== a.answers[i])
+      )
+        throw new Error(
+          "Cette sauvegarde contient une réponse écrite invalide.",
+        );
+    });
     ids.add(a.id);
   }
   if (
@@ -91,6 +116,7 @@ export function validateProgress(value) {
       missionId: a.missionId,
       date: a.date,
       answers: [...a.answers],
+      ...(a.responses ? { responses: [...a.responses] } : {}),
       ...(a.missionId === DAILY_ID
         ? { day: a.day, round: a.round, questionIds: [...a.questionIds] }
         : {}),
@@ -100,13 +126,18 @@ export function validateProgress(value) {
 export function scoreAttempt(attempt) {
   const m = attemptMission(attempt);
   return attempt.answers.reduce(
-    (score, answer, i) => score + Number(answer === m.questions[i].answer),
+    (score, answer, i) =>
+      score +
+      Number(
+        m.questions[i].mode !== "creative" && answer === m.questions[i].answer,
+      ),
     0,
   );
 }
 export function starsFor(attempt) {
   const ratio =
-    scoreAttempt(attempt) / attemptMission(attempt).questions.length;
+    scoreAttempt(attempt) /
+    Math.max(1, assessedQuestions(attemptMission(attempt).questions));
   return ratio === 1 ? 3 : ratio >= 0.5 ? 2 : 1;
 }
 export function missionStats(attempts, missionId) {

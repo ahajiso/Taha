@@ -19,6 +19,15 @@ import {
   completedCount,
   getBadges,
 } from "../src/progress.js";
+import { needsResponse, answerForResponse } from "../src/responses.js";
+const responseFor = (q, wrong = false) =>
+  q.mode === "creative"
+    ? "Le renard découvre une étoile."
+    : wrong
+      ? q.inputKind === "number"
+        ? String(Number(q.options[q.answer]) + 1)
+        : "essai incorrect"
+      : q.options[q.answer];
 const makeAttempt = (plan, wrong = -1) => ({
   id: crypto.randomUUID(),
   missionId: DAILY_ID,
@@ -26,8 +35,15 @@ const makeAttempt = (plan, wrong = -1) => ({
   day: plan.day,
   round: plan.round,
   questionIds: plan.questionIds,
+  responses: dailyMission(plan).questions.map((q, i) =>
+    needsResponse(q) ? responseFor(q, i === wrong) : null,
+  ),
   answers: dailyMission(plan).questions.map((q, i) =>
-    i === wrong ? (q.answer + 1) % 3 : q.answer,
+    needsResponse(q)
+      ? answerForResponse(q, responseFor(q, i === wrong))
+      : i === wrong
+        ? (q.answer + 1) % 3
+        : q.answer,
   ),
 });
 test("question bank has stable unique IDs, valid answers, visuals and all five subjects", () => {
@@ -66,7 +82,7 @@ test("a daily plan has 8 different questions balanced across core subjects", () 
 test("next day brings different questions and yesterday’s errors are reviewed", () => {
   const first = createDailyPlan(emptyProgress(), "2026-10-27");
   const wrong = first.questionIds.findIndex(
-    (id) => questionById.get(id).skill === "calcul",
+    (id) => questionById.get(id).skill === "problemes",
   );
   const a = makeAttempt(first, wrong);
   const next = createDailyPlan(
@@ -92,7 +108,10 @@ test("daily sessions round trip with legacy progress; scores and rewards do not 
   const attempt = makeAttempt(plan);
   const data = { ...emptyProgress(), attempts: [attempt], dailyPlans: [plan] };
   assert.deepEqual(validateProgress(JSON.parse(JSON.stringify(data))), data);
-  assert.equal(scoreAttempt(attempt), 8);
+  assert.equal(
+    scoreAttempt(attempt),
+    dailyMission(plan).questions.filter((q) => q.mode !== "creative").length,
+  );
   assert.equal(starsFor(attempt), 3);
   assert.equal(totalStars([attempt, { ...attempt, id: "replay" }]), 3);
   assert.equal(completedCount([attempt]), 0);

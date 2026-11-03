@@ -61,20 +61,23 @@ export function skillSummary(attempts) {
       if (!q) return;
       const list = result[q.skill] || (result[q.skill] = []);
       list.push({
-        correct: a.answers[i] === q.answer,
+        correct: q.mode === "creative" ? null : a.answers[i] === q.answer,
         date: a.date,
         questionId: q.id,
       });
     });
   return Object.entries(skills).map(([id, label]) => {
     const records = (result[id] || []).slice(-12);
-    const correct = records.filter((r) => r.correct).length;
+    const assessed = records.filter((r) => r.correct !== null);
+    const productionCount = records.filter((r) => r.correct === null).length;
+    const correct = assessed.filter((r) => r.correct).length;
     return {
       id,
       label,
-      seen: records.length,
+      productionCount,
+      seen: assessed.length,
       correct,
-      ratio: records.length ? correct / records.length : 0,
+      ratio: assessed.length ? correct / assessed.length : 0,
       records,
     };
   });
@@ -120,13 +123,13 @@ export function createDailyPlan(progress, day, round = 0) {
         ? a
         : b;
   const slots = [
-    "sons",
-    "lecture",
+    "lecture-jeu",
     weak("sons", "lecture"),
+    "ecriture",
     "nombres",
-    "calcul",
-    weak("nombres", "calcul"),
-    weak("vivant", "temps"),
+    "problemes",
+    weak("calcul", "problemes"),
+    "sciences",
     Number(day.replaceAll("-", "")) % 2 ? "anglais" : "arts",
   ];
   const latest = new Map();
@@ -137,7 +140,7 @@ export function createDailyPlan(progress, day, round = 0) {
       if (q?.id)
         latest.set(q.id, {
           day: a.day || dayKey(new Date(a.date)),
-          correct: a.answers[i] === q.answer,
+          correct: q.mode === "creative" ? null : a.answers[i] === q.answer,
         });
     });
   const selected = [];
@@ -145,7 +148,16 @@ export function createDailyPlan(progress, day, round = 0) {
   for (const skill of slots) {
     const level = levelFor(stats[skill]);
     const choices = questionBank
-      .filter((q) => q.skill === skill && !selected.includes(q.id))
+      .filter((q) => {
+        const cycle = Math.floor(Date.parse(day) / 86400000) + round;
+        const formatAllowed =
+          skill === "ecriture"
+            ? (cycle % 3 === 0) === (q.mode === "creative")
+            : skill === "lecture-jeu"
+              ? (cycle % 2 === 0) === (q.mode === "order")
+              : true;
+        return q.skill === skill && !selected.includes(q.id) && formatAllowed;
+      })
       .map((q) => {
         const last = latest.get(q.id);
         const age = last

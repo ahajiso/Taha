@@ -1,3 +1,4 @@
+import { answerActivity } from "../lib/activities.js";
 import { test, expect } from "@playwright/test";
 import { missions } from "../../src/data.js";
 import { createDailyPlan, dayKey, dailyMission } from "../../src/daily.js";
@@ -347,7 +348,15 @@ test("daily adventure is visual, saved, and offers a different bonus session", a
     dayKey(),
   );
   for (const [i, q] of dailyMission(plan).questions.entries()) {
-    await expect(dialog.locator(".learning-art")).toBeVisible();
+    await expect(
+      dialog.locator(
+        q.lesson
+          ? ".lesson-card"
+          : q.art?.type === "sharing"
+            ? ".sharing-board"
+            : ".learning-art",
+      ),
+    ).toBeVisible();
     await expect(
       dialog.getByText(`Question ${i + 1} sur 8`, { exact: true }),
     ).toBeVisible();
@@ -355,12 +364,7 @@ test("daily adventure is visual, saved, and offers a different bonus session", a
       await dialog.locator(".count-object:not(:disabled)").first().click();
       await expect(dialog.locator(".count-object.counted")).toHaveCount(1);
     }
-    await dialog
-      .getByRole("button", {
-        name: `${String.fromCharCode(65 + q.answer)} ${q.options[q.answer]}`,
-        exact: true,
-      })
-      .click();
+    await answerActivity(dialog, q);
     await dialog
       .getByRole("button", {
         name: i === 7 ? "Voir mon trésor" : "Question suivante",
@@ -396,4 +400,123 @@ test("daily adventure is visual, saved, and offers a different bonus session", a
     page.getByRole("heading", { name: "L’entraînement quotidien" }),
   ).toBeVisible();
   expect(errors).toEqual([]);
+});
+test("science models and invented writing work as an illustrated lesson and a parent portfolio", async ({
+  page,
+}) => {
+  const { workshopQuestions } = await import("../../src/workshops.js");
+  const labs = [
+    ...new Map(
+      workshopQuestions
+        .filter((q) => q.mode === "science")
+        .map((q) => [q.lesson.lab, q]),
+    ).values(),
+  ];
+  const creative = workshopQuestions.find((q) => q.mode === "creative");
+  const order = workshopQuestions.find((q) => q.mode === "order");
+  const questions = [...labs, creative, order];
+  const plan = {
+    day: dayKey(),
+    round: 0,
+    questionIds: questions.map((q) => q.id),
+  };
+  await page.route("**/api/daily", (route) =>
+    route.fulfill({
+      json: {
+        plan,
+        revision: 1,
+        progress: {
+          version: 1,
+          name: "Taha",
+          attempts: [],
+          dailyPlans: [plan],
+        },
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Jouer ma séance du jour" }).click();
+  const dialog = page.getByRole("dialog");
+  for (const [i, q] of questions.entries()) {
+    if (q.mode === "science") {
+      await expect(dialog.locator(".lesson-text")).toContainText(q.lesson.text);
+      await expect(dialog.locator(".answers")).toHaveCount(0);
+      await dialog.locator(".lab-controls button").last().click();
+      await expect(dialog.locator(".science-scene")).toHaveClass(/active/);
+      await expect(dialog.locator(".lab-observation")).not.toBeEmpty();
+    }
+    await answerActivity(dialog, q);
+    if (q.mode === "creative")
+      await expect(dialog.getByRole("status")).toContainText("histoire");
+    await dialog
+      .getByRole("button", {
+        name: i === 7 ? "Voir mon trésor" : "Question suivante",
+        exact: true,
+      })
+      .click();
+  }
+  await expect(
+    dialog.getByText("elle n’est pas notée", { exact: false }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Mission accomplie" }).click();
+  if (await page.getByRole("button", { name: "Ouvrir le menu" }).isVisible())
+    await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+  await page
+    .getByRole("button", { name: "Espace parent", exact: true })
+    .click();
+  await expect(page.locator(".writing-entry blockquote")).toHaveText(
+    "Le petit renard découvre une étoile.",
+  );
+  await expect(page.locator(".writing-entry")).toContainText(
+    "à relire ensemble",
+  );
+});
+test("a sharing problem lets a child distribute objects and type a numerical answer", async ({
+  page,
+}) => {
+  const { workshopQuestions } = await import("../../src/workshops.js");
+  const share = workshopQuestions.find((q) => q.art.type === "sharing");
+  const questions = [
+    share,
+    ...workshopQuestions
+      .filter((q) => q.mode === "input" && q.id !== share.id)
+      .slice(0, 7),
+  ];
+  const plan = {
+    day: dayKey(),
+    round: 0,
+    questionIds: questions.map((q) => q.id),
+  };
+  await page.route("**/api/daily", (route) =>
+    route.fulfill({
+      json: {
+        plan,
+        revision: 1,
+        progress: {
+          version: 1,
+          name: "Taha",
+          attempts: [],
+          dailyPlans: [plan],
+        },
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Jouer ma séance du jour" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Cerise 1", exact: true }).click();
+  await dialog.locator(".sharing-baskets > button").nth(1).click();
+  await dialog.getByRole("button", { name: "Cerise 2", exact: true }).click();
+  await expect(dialog.locator(".sharing-baskets small").first()).toHaveText(
+    "1 cerise(s)",
+  );
+  await expect(dialog.locator(".sharing-baskets small").nth(1)).toHaveText(
+    "1 cerise(s)",
+  );
+  await dialog.getByLabel("Ta réponse", { exact: true }).fill("99");
+  await dialog
+    .getByRole("button", { name: "Vérifier ma réponse", exact: true })
+    .click();
+  await expect(dialog.getByRole("status")).toContainText("Tu apprends");
+  await expect(dialog.getByLabel("Ta réponse", { exact: true })).toBeDisabled();
 });

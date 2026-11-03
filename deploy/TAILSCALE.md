@@ -37,14 +37,17 @@ Si la commande `tailscale` n’est pas dans le PATH, utiliser `/Applications/Tai
 
 ## L’entraînement quotidien
 
-- La carte « Jouer ma séance du jour » démarre 8 questions : 3 de français, 3 de maths, 1 de découverte du monde et 1 d’anglais ou d’arts.
-- La banque v1 contient 891 questions et variantes préparées dans le code. Le calcul comporte des variantes numériques ; ce nombre ne signifie pas 891 notions différentes. Les 40 questions des premières missions restent accessibles par matière.
-- Le parcours propose des objets à toucher pour compter, des images à reconnaître, des morceaux de mots à assembler et des suites visuelles. Le bouton d’écoute aide pour les consignes. Aucun chronomètre ne limite les réponses.
+- La carte « Jouer ma séance du jour » démarre 8 activités : lecture active, sons ou compréhension, écriture, nombres, un problème de maths, calcul ou problème, une mini-leçon de sciences et anglais ou arts.
+- La banque contient 1 174 questions et variantes préparées dans le code, dont les 891 entrées historiques conservées à l’identique. Le calcul comporte des variantes numériques ; ce nombre ne signifie pas autant de notions différentes. Les 40 questions des premières missions restent accessibles par matière.
+- Le parcours propose des problèmes avec réponses à saisir et partage d’objets, des phrases à reconstruire avec des mots mobiles, des petits récits, de l’écriture guidée et des phrases à inventer. Une activité d’écriture revient chaque jour ; une proposition de création libre remplace l’écriture guidée environ un jour sur trois. Le bouton d’écoute aide pour les consignes. Aucun chronomètre ne limite les réponses.
+- Les sciences sont enseignées par une explication suivie d’une illustration interactive : lumière et ombre, liège et caillou dans l’eau, aimant et matériaux, glace et eau liquide, besoins d’une plante et effets du vent. La question vient après la découverte. Les illustrations précisent quand du temps est supposé avoir passé.
 - La séance du jour est créée dans PostgreSQL et reste identique sur tous les appareils. Une nouvelle sélection est proposée chaque jour, selon la date à Paris, avec des nouveautés et des révisions. Les erreurs peuvent revenir dès le lendemain et les réussites après un délai ; les révisions font volontairement réapparaître certaines questions.
 - La difficulté s’ajuste aux 12 dernières réponses de chaque notion. Les questions restent des exercices de CP ; la réussite ne constitue pas une évaluation scolaire de maîtrise durable.
 - Une séance terminée est enregistrée. Une séance quittée avant sa fin peut être recommencée avec les mêmes questions ; les réponses partielles ne sont pas enregistrées.
 - Après la séance principale, une aventure bonus facultative est disponible, avec jusqu’à 9 bonus par jour. Rejouer une séance ne multiplie pas ses étoiles : le meilleur résultat est conservé.
 - Les fleurs de la semaine indiquent les jours où une séance quotidienne a été terminée. Aucun jour manqué n’enlève de récompenses.
+- Le carnet d’écriture de l’espace parent conserve les mots et phrases saisis. Les phrases inventées restent à relire ensemble : l’application ne prétend pas en évaluer la grammaire et les exclut des réponses corrigées.
+- Une séance déjà préparée garde ses questions après mise à jour. Une aventure bonus ou la séance d’un jour suivant utilise les nouveaux formats.
 - L’espace parent affiche les séances et les résultats récents par notion. Les progrès restent partagés entre appareils et conservés dans PostgreSQL.
 
 La sélection est locale à l’application : pas d’abonnement, d’API d’IA ni de génération de questions non vérifiées au moment du jeu. La banque est finie et les révisions sont intentionnelles. Son contenu peut être enrichi lors de futures mises à jour.

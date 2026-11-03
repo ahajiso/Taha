@@ -102,6 +102,8 @@ export async function createStore() {
               JSON.stringify(clean.questionIds) ||
             existing.missionId !== clean.missionId ||
             existing.date !== clean.date ||
+            JSON.stringify(existing.responses) !==
+              JSON.stringify(clean.responses) ||
             JSON.stringify(existing.answers) !== JSON.stringify(clean.answers)
           )
             throw new ConflictError(

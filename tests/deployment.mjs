@@ -1,5 +1,6 @@
 // Integration check for the built Docker image. No real credentials are used.
 import assert from "node:assert/strict";
+import { answerActivity } from "./lib/activities.js";
 import { spawnSync } from "node:child_process";
 import {
   mkdtemp,
@@ -17,6 +18,8 @@ import { chromium } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { missions } from "../src/data.js";
 import { dailyMission } from "../src/daily.js";
+import { needsResponse } from "../src/responses.js";
+import { totalStars } from "../src/progress.js";
 
 const root = resolve(import.meta.dirname, "..");
 const project = `taha-check-${randomBytes(4).toString("hex")}`;
@@ -338,15 +341,35 @@ try {
   assert.deepEqual(dailyResults[0].body.plan, dailyResults[1].body.plan);
   const plan = dailyResults[0].body.plan;
   assert.equal((await api("progress")).body.progress.dailyPlans.length, 1);
+  const qs = dailyMission(plan).questions;
+  const written = qs.findIndex((q) => q.mode === "input");
+  assert.ok(written >= 0);
+  const forgedResponses = qs.map((q) =>
+    needsResponse(q)
+      ? q.mode === "creative"
+        ? "Un robot sur la lune."
+        : q.options[q.answer]
+      : null,
+  );
+  forgedResponses[written] = "999";
+  const forged = {
+    id: crypto.randomUUID(),
+    missionId: "daily-v1",
+    date: new Date().toISOString(),
+    day: plan.day,
+    round: plan.round,
+    questionIds: plan.questionIds,
+    answers: qs.map((q) => q.answer),
+    responses: forgedResponses,
+  };
+  assert.equal(
+    (await api("attempts", "POST", { attempt: forged })).status,
+    400,
+  );
+
   await page.getByRole("button", { name: "Jouer ma séance du jour" }).click();
   for (const [index, q] of dailyMission(plan).questions.entries()) {
-    await page
-      .getByRole("dialog")
-      .getByRole("button", {
-        name: `${String.fromCharCode(65 + q.answer)} ${q.options[q.answer]}`,
-        exact: true,
-      })
-      .click();
+    await answerActivity(page.getByRole("dialog"), q);
     await page
       .getByRole("dialog")
       .getByRole("button", {
@@ -366,6 +389,38 @@ try {
   console.log(
     "✓ Daily plans are shared, visual sessions save to PostgreSQL and bonus adventures use other questions.",
   );
+
+  let bonusPlan = bonus.body.plan;
+  let savedCreative = false;
+  for (let i = 0; i < 3; i++) {
+    const questions = dailyMission(bonusPlan).questions;
+    const attempt = {
+      id: crypto.randomUUID(),
+      missionId: "daily-v1",
+      date: new Date().toISOString(),
+      day: bonusPlan.day,
+      round: bonusPlan.round,
+      questionIds: bonusPlan.questionIds,
+      answers: questions.map((q) => q.answer),
+      responses: questions.map((q) =>
+        needsResponse(q)
+          ? q.mode === "creative"
+            ? "Le robot dessine la lune."
+            : q.options[q.answer]
+          : null,
+      ),
+    };
+    assert.equal((await api("attempts", "POST", { attempt })).status, 200);
+    if (questions.some((q) => q.mode === "creative")) {
+      savedCreative = true;
+      break;
+    }
+    bonusPlan = (await api("daily", "POST", { extra: true })).body.plan;
+  }
+  assert.equal(savedCreative, true);
+  console.log(
+    "✓ Written responses are checked server-side; invented phrases persist without an automatic language grade.",
+  );
   const beforeRestart = (await api("progress")).body.progress;
   run("docker", [...composeArgs, "down", "--remove-orphans"]);
   run("docker", [
@@ -380,7 +435,9 @@ try {
   assert.deepEqual((await api("progress")).body.progress, beforeRestart);
   await secondPage.reload();
   await secondPage
-    .getByRole("button", { name: "9 étoiles, voir mes récompenses" })
+    .getByRole("button", {
+      name: `${totalStars(beforeRestart.attempts)} étoiles, voir mes récompenses`,
+    })
     .waitFor();
   console.log(
     "✓ A separate device sees shared progress; recreating all containers preserves the PostgreSQL volume.",

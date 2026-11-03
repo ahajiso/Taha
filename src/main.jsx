@@ -45,7 +45,14 @@ import {
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/nunito";
 import "./styles.css";
+import "./activities.css";
 import { useProgress } from "./useProgress.js";
+import {
+  ActivityAnswer,
+  ScienceLesson,
+  SharingBoard,
+} from "./ActivityControls.jsx";
+import { needsResponse, assessedQuestions } from "./responses.js";
 import { DAILY_ID, skillSummary, dayKey } from "./daily.js";
 import { questionBank } from "./questionBank.js";
 import { DailyAdventure, LearningArt, QuestPath } from "./LearningArt.jsx";
@@ -848,8 +855,10 @@ function App() {
                         <strong>{stat.label}</strong>
                         <span>
                           {stat.seen
-                            ? `${stat.correct} bonnes réponses sur les ${stat.seen} dernières questions`
-                            : "Pas encore exploré"}
+                            ? `${stat.correct} bonnes réponses sur les ${stat.seen} dernières questions corrigées`
+                            : stat.productionCount
+                              ? `${stat.productionCount} phrase(s) inventée(s) à relire ensemble`
+                              : "Pas encore exploré"}
                         </span>
                       </div>
                       <span
@@ -859,7 +868,9 @@ function App() {
                           ? stat.ratio < 0.65
                             ? "À revoir ensemble"
                             : "En progression"
-                          : "À découvrir"}
+                          : stat.productionCount
+                            ? "Création libre"
+                            : "À découvrir"}
                       </span>
                     </div>
                   ))}
@@ -869,6 +880,57 @@ function App() {
                   nouvelles séances sont proposées au changement de date, à
                   l’heure de Paris. Les séances bonus sont facultatives.
                 </p>
+              </section>
+              <section className="panel writing-portfolio">
+                <span className="eyebrow">SES MOTS, SES IDÉES</span>
+                <h2>Le petit carnet d’écriture</h2>
+                <p>
+                  Les dernières productions sont conservées avec les séances.
+                  Les phrases inventées ne sont pas notées automatiquement :
+                  relisez-les ensemble.
+                </p>
+                {attempts
+                  .flatMap((a) =>
+                    attemptMission(a).questions.map((q, i) => ({
+                      q,
+                      response: a.responses?.[i],
+                      date: a.date,
+                      id: `${a.id}-${i}`,
+                    })),
+                  )
+                  .filter(
+                    (item) => item.q.skill === "ecriture" && item.response,
+                  )
+                  .slice(-12)
+                  .reverse()
+                  .map((item) => (
+                    <article className="writing-entry" key={item.id}>
+                      <span>
+                        {item.q.mode === "creative"
+                          ? "✨ Phrase inventée · à relire ensemble"
+                          : "✏️ Écriture guidée"}{" "}
+                        ·{" "}
+                        {new Intl.DateTimeFormat("fr-FR", {
+                          dateStyle: "medium",
+                        }).format(new Date(item.date))}
+                      </span>
+                      <p>{item.q.prompt}</p>
+                      <blockquote>{item.response}</blockquote>
+                      {item.q.mode !== "creative" && (
+                        <small>Modèle : {item.q.options[item.q.answer]}</small>
+                      )}
+                    </article>
+                  ))}
+                {!attempts.some((a) =>
+                  attemptMission(a).questions.some(
+                    (q, i) => q.skill === "ecriture" && a.responses?.[i],
+                  ),
+                ) && (
+                  <p className="small-note">
+                    Les premiers mots écrits et les petites histoires
+                    apparaîtront ici.
+                  </p>
+                )}
               </section>
               <section className="panel">
                 <h2>Les notions, matière par matière</h2>
@@ -937,7 +999,8 @@ function App() {
                             </span>
                           </div>
                           <span>
-                            {scoreAttempt(a)} / {a.answers.length}
+                            {scoreAttempt(a)} /{" "}
+                            {assessedQuestions(attemptMission(a).questions)}
                           </span>
                           <Stars count={starsFor(a)} />
                         </div>
@@ -1271,6 +1334,9 @@ function NameForm({ initialName, onSave }) {
 }
 function Exercise({ mission, name, onClose, onFinish }) {
   const [answers, setAnswers] = useState([]);
+  const [responses, setResponses] = useState([]);
+  const [selectedResponse, setSelectedResponse] = useState(null);
+  const [lessonReady, setLessonReady] = useState(false);
   const [selected, setSelected] = useState(null);
   const [result, setResult] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -1281,7 +1347,7 @@ function Exercise({ mission, name, onClose, onFinish }) {
   const heading = useRef(null);
   useEffect(() => {
     heading.current?.focus();
-  }, [index, result]);
+  }, [index, result, lessonReady]);
   useEffect(
     () => () => {
       window.speechSynthesis?.cancel();
@@ -1291,6 +1357,7 @@ function Exercise({ mission, name, onClose, onFinish }) {
   async function next() {
     if (saving) return;
     const updated = [...answers, selected];
+    const updatedResponses = [...responses, selectedResponse];
     window.speechSynthesis?.cancel();
     if (updated.length === mission.questions.length) {
       const attempt = {
@@ -1298,6 +1365,9 @@ function Exercise({ mission, name, onClose, onFinish }) {
         missionId: mission.id,
         date: new Date().toISOString(),
         answers: updated,
+        ...(updatedResponses.some((r) => r !== null)
+          ? { responses: updatedResponses }
+          : {}),
         ...(mission.id === DAILY_ID
           ? {
               day: mission.day,
@@ -1313,13 +1383,16 @@ function Exercise({ mission, name, onClose, onFinish }) {
       setResult(attempt);
     } else {
       setAnswers(updated);
+      setResponses(updatedResponses);
       setSelected(null);
+      setSelectedResponse(null);
+      setLessonReady(false);
     }
   }
   function readQuestion() {
     if (!window.speechSynthesis) return;
     window.speechSynthesis.cancel();
-    const text = `${question.prompt}. ${question.options.map((o, i) => `${i + 1}. ${o}`).join(". ")}`;
+    const text = `${question.lesson && !(question.mode === "science" && lessonReady) ? `${question.lesson.title}. ${question.lesson.text}. ` : ""}${question.mode === "science" && !lessonReady ? "Observe les changements dans le laboratoire." : question.prompt}. ${needsResponse(question) ? (question.model ? `Le modèle est ${question.model}.` : "") : question.mode === "science" && !lessonReady ? "" : question.options.map((o, i) => `${i + 1}. ${o}`).join(". ")}`;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "fr-FR";
     utterance.rate = 0.85;
@@ -1365,10 +1438,16 @@ function Exercise({ mission, name, onClose, onFinish }) {
             Bravo pour tes efforts, {name} !
           </h3>
           <Stars count={starsFor(result)} />
+          {mission.questions.some((q) => q.mode === "creative") && (
+            <p>
+              Tu as aussi inventé une phrase : elle n’est pas notée. Relis-la
+              avec un adulte.
+            </p>
+          )}
           <p>
             Tu as trouvé {scoreAttempt(result)} bonnes réponses sur{" "}
-            {mission.questions.length}.<br />
-            {scoreAttempt(result) === mission.questions.length
+            {assessedQuestions(mission.questions)}.<br />
+            {scoreAttempt(result) === assessedQuestions(mission.questions)
               ? "Une belle aventure sans faute !"
               : "Chaque essai t’aide à apprendre. Tu peux réessayer !"}
           </p>
@@ -1383,12 +1462,21 @@ function Exercise({ mission, name, onClose, onFinish }) {
           <div className="result-review">
             {mission.questions.map((q, i) => (
               <div key={i}>
-                {q.answer === result.answers[i] ? (
+                {q.mode !== "creative" && q.answer === result.answers[i] ? (
                   <CheckCircle2 size={19} />
                 ) : (
                   <Sprout size={19} />
                 )}
-                <span>{q.explanation}</span>
+                <span>
+                  {q.explanation}
+                  {result.responses?.[i] && (
+                    <>
+                      <br />
+                      <strong>Ta réponse : </strong>
+                      {result.responses[i]}
+                    </>
+                  )}
+                </span>
               </div>
             ))}
           </div>
@@ -1398,6 +1486,9 @@ function Exercise({ mission, name, onClose, onFinish }) {
               onClick={() => {
                 setResult(null);
                 setAnswers([]);
+                setResponses([]);
+                setSelectedResponse(null);
+                setLessonReady(false);
                 setSelected(null);
               }}
             >
@@ -1437,36 +1528,82 @@ function Exercise({ mission, name, onClose, onFinish }) {
               {String(index + 1).padStart(2, "0")}
             </span>
             <h3 ref={heading} tabIndex={-1}>
-              {question.prompt}
+              {question.mode === "science" && !lessonReady
+                ? question.lesson.title
+                : question.prompt}
             </h3>
-            <LearningArt key={`${mission.id}-${index}`} question={question} />
+            {question.lesson &&
+              (question.mode === "science" && lessonReady ? (
+                <button
+                  className="text-button activity-hint"
+                  onClick={() => setLessonReady(false)}
+                >
+                  🔬 Revoir l’expérience
+                </button>
+              ) : (
+                <ScienceLesson
+                  key={`lesson-${index}`}
+                  lesson={question.lesson}
+                  ready={lessonReady}
+                  onReady={() => setLessonReady(true)}
+                />
+              ))}
+            {question.art?.type === "sharing" ? (
+              <SharingBoard key={`sharing-${index}`} art={question.art} />
+            ) : (
+              !question.lesson && (
+                <LearningArt
+                  key={`art-${mission.id}-${index}`}
+                  question={question}
+                />
+              )
+            )}
             {question.visual && (
               <div className="question-visual">{question.visual}</div>
             )}
             {"speechSynthesis" in window && (
               <button className="text-button listen" onClick={readQuestion}>
-                <Volume2 size={17} /> Écouter la question
+                <Volume2 size={17} />{" "}
+                {question.mode === "science" && !lessonReady
+                  ? "Écouter la découverte"
+                  : "Écouter la question"}
               </button>
             )}
-            <div className="answers">
-              {question.options.map((option, i) => (
-                <button
-                  key={i}
-                  disabled={selected !== null}
-                  onClick={() => setSelected(i)}
-                  className={`answer ${selected !== null && i === question.answer ? "correct" : ""} ${selected === i && i !== question.answer ? "incorrect" : ""}`}
-                >
-                  <span className="answer-letter">
-                    {String.fromCharCode(65 + i)}
-                  </span>
-                  {option}
-                  {selected !== null && i === question.answer && (
-                    <Check size={21} />
-                  )}
-                  {selected === i && i !== question.answer && <X size={21} />}
-                </button>
-              ))}
-            </div>
+            {needsResponse(question) ? (
+              <ActivityAnswer
+                key={`answer-${mission.id}-${index}`}
+                question={question}
+                selected={selected}
+                onAnswer={(answer, response) => {
+                  setSelected(answer);
+                  setSelectedResponse(response);
+                }}
+              />
+            ) : (
+              (question.mode !== "science" || lessonReady) && (
+                <div className="answers">
+                  {question.options.map((option, i) => (
+                    <button
+                      key={i}
+                      disabled={selected !== null}
+                      onClick={() => setSelected(i)}
+                      className={`answer ${selected !== null && i === question.answer ? "correct" : ""} ${selected === i && i !== question.answer ? "incorrect" : ""}`}
+                    >
+                      <span className="answer-letter">
+                        {String.fromCharCode(65 + i)}
+                      </span>
+                      {option}
+                      {selected !== null && i === question.answer && (
+                        <Check size={21} />
+                      )}
+                      {selected === i && i !== question.answer && (
+                        <X size={21} />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )
+            )}
           </div>
           {selected !== null && (
             <div
@@ -1474,9 +1611,11 @@ function Exercise({ mission, name, onClose, onFinish }) {
               role="status"
             >
               <strong>
-                {selected === question.answer
-                  ? "Bien joué !"
-                  : "Tu apprends, c’est ce qui compte !"}
+                {question.mode === "creative"
+                  ? "Ton histoire est prête à partager !"
+                  : selected === question.answer
+                    ? "Bien joué !"
+                    : "Tu apprends, c’est ce qui compte !"}
               </strong>
               <p>{question.explanation}</p>
               <button

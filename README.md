@@ -32,7 +32,15 @@ Dans l’environnement cloud, utiliser `npm ci --cache /workspace/.npm-cache` si
 
 ## Entraînement quotidien
 
-Une séance de 8 défis est proposée chaque jour à partir de 891 questions et variantes : français, maths, découverte du monde et anglais ou arts. Le parcours illustré comprend des objets à toucher pour compter, des images, des morceaux de mots et des suites visuelles. Le jardin de la semaine se remplit au fil des séances.
+Une séance de 8 activités propose désormais des formats différents :
+
+- **Petits problèmes de maths** : comprendre une histoire, chercher ce qui manque, payer un achat ou partager équitablement. L’enfant saisit sa réponse numérique ; un indice et des objets manipulables peuvent l’aider.
+- **Lecture et compréhension** : reconstruire une phrase avec des mots mobiles, lire ou écouter un petit récit, en comprendre les événements et les intentions.
+- **Écriture guidée** : copier un mot avec modèle ou écrire le nom d’une image au clavier. Les majuscules/minuscules sont acceptées ; les accents restent enseignés.
+- **Création libre** : certains jours, inventer une phrase à partir d’une image et d’une amorce. Un adulte peut saisir les mots dictés par l’enfant. Ces phrases sont conservées dans le carnet d’écriture et ne sont pas corrigées automatiquement.
+- **Sciences** : six mini-leçons interactives sur les ombres, la flottabilité, les aimants, la glace, les plantes et le vent. L’enfant lit ou écoute une explication, modifie une illustration puis répond à une question. Il s’agit de modèles illustrés, pas d’une simulation physique générale.
+
+La banque contient 1 174 questions et variantes. Les 891 entrées historiques restent inchangées pour conserver l’interprétation des résultats existants. Le jardin de la semaine se remplit au fil des séances.
 
 La sélection mélange nouveautés et révisions à partir des erreurs et réussites récentes. Le niveau progresse selon les 12 dernières réponses de chaque notion. Le serveur conserve le plan du jour pour que tous les appareils retrouvent les mêmes questions ; les séances changent à minuit, heure de Paris. Les révisions sont intentionnelles, la banque est finie et ne dépend pas d’un service d’IA. Des aventures bonus facultatives sont disponibles après la séance du jour. Voir le [fonctionnement détaillé](deploy/TAILSCALE.md).
 
@@ -90,9 +98,16 @@ Les tests utilisent `/usr/bin/chromium` lorsqu’il est disponible. Ailleurs, in
 - `src/data.js` : matières et missions, avec identifiants stables.
 - `src/questionBank.js` et `src/daily.js` : banque versionnée, sélection quotidienne et révisions.
 - `src/LearningArt.jsx` : défis visuels et parcours du jardin.
+- `src/workshops.js`, `src/ActivityControls.jsx` et `src/responses.js` : problèmes, lecture active, écriture, modèles scientifiques et validation des réponses.
 - `src/progress.js` : validation des sauvegardes et calcul des récompenses.
 - `src/useProgress.js` : carnet partagé, copie locale, sessions en attente et synchronisation.
 - `src/main.jsx` et `src/styles.css` : interface et exercices.
 - `server/` : API Node.js et transactions PostgreSQL.
 - `deploy/` : accès au site, sauvegardes et guide Mac mini.
 - `tests/` : règles de calcul, interface et déploiement complet.
+
+### Écrits et évaluation
+
+Les réponses saisies et phrases inventées sont stockées dans PostgreSQL avec la séance, synchronisées entre appareils et incluses dans les exports JSON et dumps. Le serveur vérifie les réponses guidées et refuse un indice de correction qui ne correspond pas au texte réellement envoyé. Les créations libres restent à relire avec le parent : elles ne comptent ni comme réponse juste ni comme réponse fausse dans les statistiques de correction. Les étoiles reposent sur les activités évaluables.
+
+Une séance déjà préparée conserve ses questions, y compris après mise à jour. Les nouveaux formats apparaissent dans une nouvelle séance ou une aventure bonus, sans effacer la séance courante.
