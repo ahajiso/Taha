@@ -1,6 +1,6 @@
 // Integration check for the built Docker image. No real credentials are used.
 import assert from "node:assert/strict";
-import { answerActivity } from "./lib/activities.js";
+import { answerActivity, answerFoundation } from "./lib/activities.js";
 import { spawnSync } from "node:child_process";
 import {
   mkdtemp,
@@ -279,6 +279,12 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(base);
+  await page
+    .getByRole("button", { name: "Espace parent", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Parcours précédents (parent)", exact: true })
+    .click();
   await page.getByRole("heading", { name: "Bonjour Taha" }).waitFor();
   await page.getByRole("button", { name: "C’est parti !" }).click();
   for (const [index, question] of missions[0].questions.entries()) {
@@ -311,6 +317,12 @@ try {
   });
   const secondPage = await secondContext.newPage();
   await secondPage.goto(base);
+  await secondPage
+    .getByRole("button", { name: "Espace parent", exact: true })
+    .click();
+  await secondPage
+    .getByRole("button", { name: "Parcours précédents (parent)", exact: true })
+    .click();
   await secondPage
     .getByRole("button", { name: "3 étoiles, voir mes récompenses" })
     .waitFor();
@@ -420,6 +432,48 @@ try {
   assert.equal(savedCreative, true);
   console.log(
     "✓ Written responses are checked server-side; invented phrases persist without an automatic language grade.",
+  );
+  const simple = await api("atelier", "POST", { theme: "compter" });
+  assert.equal(simple.status, 200);
+  assert.equal(simple.body.plan.round, 100);
+  const simpleQuestion = dailyMission(simple.body.plan).questions[0];
+  assert.ok(simpleQuestion.hands.quantity <= 3);
+  const childContext = await browser.newContext({
+    httpCredentials: { username: "parent", password },
+  });
+  const childPage = await childContext.newPage();
+  await childPage.goto(base);
+  await childPage.getByRole("button", { name: /Je compte/ }).click();
+  await answerFoundation(childPage.getByRole("dialog"), simpleQuestion);
+  await childPage
+    .getByText("Tu as terminé cet atelier.", { exact: true })
+    .waitFor();
+  const afterSimple = (await api("progress")).body.progress;
+  const manipulation = afterSimple.attempts.find(
+    (a) => a.questionIds?.length === 1,
+  );
+  assert.ok(manipulation);
+  assert.deepEqual(JSON.parse(manipulation.responses[0]), {
+    value: simpleQuestion.hands.target,
+    tries: 0,
+    helped: false,
+  });
+  assert.equal((await api("daily", "POST", { extra: true })).status, 200);
+  assert.ok(
+    (await api("progress")).body.progress.dailyPlans.some(
+      (p) => p.round === 100,
+    ),
+  );
+  assert.equal(
+    (await api("learning-level", "PATCH", { level: 3 })).status,
+    200,
+  );
+  const letters = await api("atelier", "POST", { theme: "lettres" });
+  assert.equal(letters.body.plan.round, 102);
+  assert.equal(dailyMission(letters.body.plan).questions[0].hands.kind, "word");
+  await childContext.close();
+  console.log(
+    "✓ Simple workshops save independently in PostgreSQL, coexist with previous plans and retain the parent’s selected level.",
   );
   const beforeRestart = (await api("progress")).body.progress;
   run("docker", [...composeArgs, "down", "--remove-orphans"]);

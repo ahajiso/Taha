@@ -51,3 +51,7 @@ Si la commande `tailscale` n’est pas dans le PATH, utiliser `/Applications/Tai
 - L’espace parent affiche les séances et les résultats récents par notion. Les progrès restent partagés entre appareils et conservés dans PostgreSQL.
 
 La sélection est locale à l’application : pas d’abonnement, d’API d’IA ni de génération de questions non vérifiées au moment du jeu. La banque est finie et les révisions sont intentionnelles. Son contenu peut être enrichi lors de futures mises à jour.
+
+## Accueil simplifié et progression
+
+Après la mise à jour, l’accueil propose les trois ateliers « Je compte », « Je joue avec les lettres » et « J’observe ». Chaque atelier terminé est enregistré séparément dans PostgreSQL. Le parent choisit le palier dans « Espace parent » ; aucun passage automatique à un niveau supérieur n’est imposé. L’ancienne progression reste conservée, et les anciennes séances restent accessibles par « Parcours précédents (parent) ».

@@ -1,3 +1,4 @@
+import { isFoundationIds } from "./foundations.js";
 import {
   needsResponse,
   validResponse,
@@ -35,10 +36,12 @@ export function validateProgress(value) {
       validDay(a.day) &&
       Number.isInteger(a.round) &&
       a.round >= 0 &&
-      a.round <= 9 &&
+      (a.round <= 9 ||
+        (a.round >= 100 && a.round <= 102 && isFoundationIds(a.questionIds))) &&
       Array.isArray(a.questionIds) &&
-      a.questionIds.length === DAILY_SIZE &&
-      new Set(a.questionIds).size === DAILY_SIZE &&
+      (a.questionIds.length === DAILY_SIZE ||
+        (a.questionIds.length === 1 && isFoundationIds(a.questionIds))) &&
+      new Set(a.questionIds).size === a.questionIds.length &&
       a.questionIds.every((id) => questionById.has(id));
     const m = validDaily ? dailyMission(a) : missionById.get(a?.missionId);
     if (
@@ -88,10 +91,18 @@ export function validateProgress(value) {
           !validDay(p.day) ||
           !Number.isInteger(p.round) ||
           p.round < 0 ||
-          p.round > 9 ||
+          (p.round > 9 &&
+            !(
+              p.round >= 100 &&
+              p.round <= 102 &&
+              isFoundationIds(p.questionIds)
+            )) ||
           !Array.isArray(p.questionIds) ||
-          p.questionIds.length !== DAILY_SIZE ||
-          new Set(p.questionIds).size !== DAILY_SIZE ||
+          !(
+            p.questionIds.length === DAILY_SIZE ||
+            (p.questionIds.length === 3 && isFoundationIds(p.questionIds))
+          ) ||
+          new Set(p.questionIds).size !== p.questionIds.length ||
           p.questionIds.some((id) => !questionById.has(id)) ||
           list.findIndex(
             (other) => other.day === p.day && other.round === p.round,
@@ -99,7 +110,15 @@ export function validateProgress(value) {
       ))
   )
     throw new Error("Cette sauvegarde contient une séance invalide.");
+  if (
+    value.foundationLevel !== undefined &&
+    ![1, 2, 3].includes(value.foundationLevel)
+  )
+    throw new Error("Cette sauvegarde contient un palier invalide.");
   return {
+    ...(value.foundationLevel !== undefined
+      ? { foundationLevel: value.foundationLevel }
+      : {}),
     ...(value.dailyPlans !== undefined
       ? {
           dailyPlans: value.dailyPlans.map((p) => ({
@@ -129,12 +148,15 @@ export function scoreAttempt(attempt) {
     (score, answer, i) =>
       score +
       Number(
-        m.questions[i].mode !== "creative" && answer === m.questions[i].answer,
+        !["creative", "hands"].includes(m.questions[i].mode) &&
+          answer === m.questions[i].answer,
       ),
     0,
   );
 }
 export function starsFor(attempt) {
+  if (attemptMission(attempt).questions.every((q) => q.mode === "hands"))
+    return 0;
   const ratio =
     scoreAttempt(attempt) /
     Math.max(1, assessedQuestions(attemptMission(attempt).questions));

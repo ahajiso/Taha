@@ -30,7 +30,18 @@ Dans l’environnement cloud, utiliser `npm ci --cache /workspace/.npm-cache` si
 
 `npm run build` compile l’interface. Le déploiement complet utilise les deux cibles `api` et `web` du Dockerfile ainsi que PostgreSQL ; héberger uniquement `dist/` ne suffit plus à enregistrer le carnet.
 
-## Entraînement quotidien
+## Les ateliers pour commencer
+
+L’accueil de Taha propose trois choix : **Je compte**, **Je joue avec les lettres** et **J’observe**. Chaque atelier commence par une courte démonstration, puis laisse l’enfant manipuler : poser des billes, retrouver une lettre, associer une couleur ou une forme. Le bouton « Écouter » lit la consigne quand une voix française est disponible sur l’appareil. Une erreur invite à regarder et à réessayer ; l’enfant peut revoir le modèle autant que nécessaire.
+
+Le départ est volontairement très simple : quantités de 1 à 3, lettres a/i/o et couleurs. Dans l’espace parent, trois paliers permettent de choisir explicitement le point de départ : ces bases, puis quantités jusqu’à 5 et formes, puis quantités jusqu’à 10, petits mots à reconstruire et tri. La difficulté ne monte pas automatiquement. Les propositions varient avec les jours dans ce petit répertoire et peuvent revenir pour être répétées ; il ne s’agit pas de questions inédites générées sans limite.
+
+Cette version s’inspire de principes de manipulation, de démonstration et de répétition associés à Montessori ; ce n’est pas une méthode Montessori certifiée. Une suggestion prolonge chaque atelier avec des objets réels ou sur papier, accompagné d’un adulte. Le tracé libre au doigt sert à explorer une lettre : il n’est ni reconnu, ni noté, ni sauvegardé comme une production écrite.
+
+Chaque atelier terminé est enregistré séparément dans PostgreSQL, avec les reprises et le recours à une nouvelle démonstration. L’espace parent présente ces observations sans les convertir en notes. Une activité interrompue avant sa fin n’est pas enregistrée. Le carnet conserve les anciennes séances et les sauvegardes existantes ; les parcours plus avancés restent accessibles via **Espace parent → Parcours précédents (parent)**.
+
+### Parcours précédents
+
 
 Une séance de 8 activités propose désormais des formats différents :
 

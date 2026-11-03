@@ -1,3 +1,4 @@
+import { foundationQuestions } from "./foundations.js";
 import { workshopQuestions } from "./workshops.js";
 // Stable IDs and content: keep v1 items unchanged so past answers remain readable.
 const bank = [];
@@ -641,10 +642,11 @@ for (let i = 0; i < 12; i++) {
     { type: "pattern", values: pattern },
   );
 }
-bank.push(...workshopQuestions);
+bank.push(...workshopQuestions, ...foundationQuestions);
 export const questionBank = bank;
 export const questionById = new Map(bank.map((q) => [q.id, q]));
 export const skills = {
+  sensoriel: "Observer et associer",
   "lecture-jeu": "Lire, jouer et comprendre",
   problemes: "Résoudre un petit problème",
   ecriture: "Écrire et inventer",

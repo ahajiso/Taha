@@ -41,6 +41,10 @@ export async function createApp() {
         chunks.push(chunk);
       }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      if (req.method === "POST" && path === "/api/atelier")
+        return send(200, await store.atelier(body.theme));
+      if (req.method === "PATCH" && path === "/api/learning-level")
+        return send(200, await store.foundationLevel(body.level));
       if (req.method === "POST" && path === "/api/daily")
         return send(200, await store.daily(body.extra === true));
       if (req.method === "POST" && path === "/api/attempts")
@@ -59,7 +63,9 @@ export async function createApp() {
       if (
         error instanceof SyntaxError ||
         error instanceof TypeError ||
-        /sauvegarde|activité invalide/.test(error.message)
+        /sauvegarde|activité invalide|Activité invalide|Palier invalide/.test(
+          error.message,
+        )
       )
         return send(400, { error: "Les données reçues ne sont pas valides." });
       console.error("Une opération sur le carnet a échoué.");

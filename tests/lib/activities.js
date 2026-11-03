@@ -37,3 +37,42 @@ export async function answerActivity(dialog, q) {
       })
       .click();
 }
+export async function answerFoundation(dialog, q) {
+  await dialog
+    .getByRole("button", { name: "À moi d’essayer", exact: true })
+    .click();
+  const h = q.hands;
+  if (h.kind === "quantity") {
+    for (let i = 0; i < h.quantity; i++)
+      await dialog
+        .getByRole("button", { name: "Ajouter une bille", exact: true })
+        .click();
+  } else if (h.kind === "letter")
+    await dialog
+      .getByRole("button", { name: `Lettre ${h.target}`, exact: true })
+      .click();
+  else if (h.kind === "word") {
+    for (const l of h.word)
+      await dialog
+        .locator(".gentle-word-bank")
+        .getByRole("button", { name: l, exact: true })
+        .click();
+  } else if (h.kind === "sort") {
+    for (const i of h.target.split(","))
+      await dialog
+        .getByRole("button", { name: `Bille ${Number(i) + 1}`, exact: true })
+        .click();
+  } else
+    await dialog
+      .getByRole("button", {
+        name:
+          h.kind === "color"
+            ? `Couleur ${h.target}`
+            : `Forme ${h.choices.find((c) => c.value === h.target).label}`,
+        exact: true,
+      })
+      .click();
+  await dialog
+    .getByRole("button", { name: "Je regarde si cela correspond", exact: true })
+    .click();
+}

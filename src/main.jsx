@@ -46,6 +46,8 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/nunito";
 import "./styles.css";
 import "./activities.css";
+import "./gentle.css";
+import { GentleHome, GentleSession } from "./GentleHome.jsx";
 import { useProgress } from "./useProgress.js";
 import {
   ActivityAnswer,
@@ -204,11 +206,37 @@ function App() {
     revision,
     saveAttempt,
     startDaily,
+    startAtelier,
+    setFoundationLevel,
     rename,
     replace,
     migrate,
     retry,
   } = useProgress();
+  const [advanced, updateAdvanced] = useState(() => {
+    try {
+      return sessionStorage.getItem("taha-parent-view") === "advanced";
+    } catch {
+      return false;
+    }
+  });
+  const setAdvanced = (value) => {
+    updateAdvanced(value);
+    try {
+      sessionStorage.setItem("taha-parent-view", value ? "advanced" : "child");
+    } catch {}
+  };
+  async function openAtelier(theme) {
+    if (dailyBusy) return;
+    setDailyBusy(true);
+    try {
+      setActiveMission(await startAtelier(theme));
+    } catch (error) {
+      setNotice(error.message);
+    } finally {
+      setDailyBusy(false);
+    }
+  }
   const [dailyBusy, setDailyBusy] = useState(false);
   async function openDaily(extra = false) {
     if (dailyBusy) return;
@@ -241,6 +269,7 @@ function App() {
     missions.find((m) => !attempts.some((a) => a.missionId === m.id)) ||
     missions[0];
   const navigate = (destination, filter = "all") => {
+    setAdvanced(destination !== "home");
     setPage(destination);
     setSubjectFilter(filter);
     setMenuOpen(false);
@@ -283,6 +312,28 @@ function App() {
         <h1>Ton carnet arrive…</h1>
         <p>On retrouve tes dernières découvertes.</p>
       </div>
+    );
+  if (!advanced && page !== "parent")
+    return (
+      <GentleHome
+        progress={progress}
+        onOpen={openAtelier}
+        onParent={() => setPage("parent")}
+        busy={dailyBusy}
+        status={status}
+        pendingCount={pendingCount}
+        warning={storageWarning}
+        notice={notice}
+      >
+        {activeMission && (
+          <GentleSession
+            key={activeMission.questionIds[0]}
+            mission={activeMission}
+            onFinish={saveAttempt}
+            onClose={() => setActiveMission(null)}
+          />
+        )}
+      </GentleHome>
     );
   return (
     <div className="app-shell">
@@ -807,6 +858,54 @@ function App() {
                 title={`Les progrès de ${progress.name}`}
                 description="Un regard bienveillant sur ses découvertes, à son rythme."
               />
+              <section className="panel">
+                <h2>Le point de départ de {progress.name}</h2>
+                <p>
+                  Le palier ne change pas automatiquement. Observe ce qui est
+                  facile pour lui, puis choisis tranquillement.
+                </p>
+                <div className="parent-levels">
+                  {[
+                    [1, "Départ", "Quantités 1 à 3 · a, i, o · couleurs"],
+                    [
+                      2,
+                      "Je prends confiance",
+                      "Quantités 1 à 5 · voyelles · formes",
+                    ],
+                    [3, "Je poursuis", "Quantités 1 à 10 · petits mots · tri"],
+                  ].map(([level, label, detail]) => (
+                    <button
+                      key={level}
+                      aria-pressed={(progress.foundationLevel || 1) === level}
+                      onClick={async () => {
+                        try {
+                          await setFoundationLevel(level);
+                        } catch (error) {
+                          setNotice(error.message);
+                        }
+                      }}
+                    >
+                      <strong>{label}</strong>
+                      <span>{detail}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="small-note">
+                  Inspiration : manipulation, présentation courte et contrôle de
+                  l’erreur. Les activités à l’écran accompagnent les objets et
+                  le papier ; elles ne constituent pas une méthode Montessori
+                  certifiée.
+                </p>
+                <button
+                  className="button secondary"
+                  onClick={() => {
+                    setAdvanced(true);
+                    setPage("home");
+                  }}
+                >
+                  Parcours précédents (parent)
+                </button>
+              </section>
               <div className="parent-intro">
                 <Sprout size={23} />
                 <p>
@@ -843,10 +942,12 @@ function App() {
                 <h2>L’entraînement quotidien</h2>
                 <p>
                   {attempts.filter((a) => a.missionId === DAILY_ID).length}{" "}
-                  séance(s) terminée(s) · {questionBank.length} questions et
-                  variantes disponibles. Une séance mêle français, maths et
-                  découverte ; elle réintroduit les erreurs et ajuste la
-                  difficulté selon les 12 dernières réponses de chaque notion.
+                  activité(s) terminée(s). Les ateliers du nouvel accueil
+                  suivent le palier choisi ci-dessus. Les parcours précédents
+                  proposent aussi des séances mêlant français, maths et
+                  découverte, avec leur ancien ajustement de difficulté. Les
+                  observations ci-dessous portent sur les 12 dernières activités
+                  de chaque notion.
                 </p>
                 <div className="skill-table">
                   {skillSummary(attempts).map((stat) => (
@@ -856,10 +957,18 @@ function App() {
                         <span>
                           {stat.seen
                             ? `${stat.correct} bonnes réponses sur les ${stat.seen} dernières questions corrigées`
-                            : stat.productionCount
-                              ? `${stat.productionCount} phrase(s) inventée(s) à relire ensemble`
-                              : "Pas encore exploré"}
+                            : stat.practiceCount
+                              ? `${stat.practiceCount} manipulation(s), dont ${stat.independentCount} sans nouvel indice`
+                              : stat.productionCount
+                                ? `${stat.productionCount} phrase(s) inventée(s) à relire ensemble`
+                                : "Pas encore exploré"}
                         </span>
+                        {!!stat.seen && !!stat.practiceCount && (
+                          <span>{`${stat.practiceCount} manipulation(s), dont ${stat.independentCount} sans nouvel indice`}</span>
+                        )}
+                        {!!stat.seen && !!stat.productionCount && (
+                          <span>{`${stat.productionCount} phrase(s) inventée(s) à relire ensemble`}</span>
+                        )}
                       </div>
                       <span
                         className={`skill-status ${stat.seen && stat.ratio < 0.65 ? "practiced" : stat.seen ? "mastered" : ""}`}
@@ -868,17 +977,21 @@ function App() {
                           ? stat.ratio < 0.65
                             ? "À revoir ensemble"
                             : "En progression"
-                          : stat.productionCount
-                            ? "Création libre"
-                            : "À découvrir"}
+                          : stat.practiceCount
+                            ? "Manipulation explorée"
+                            : stat.productionCount
+                              ? "Création libre"
+                              : "À découvrir"}
                       </span>
                     </div>
                   ))}
                 </div>
                 <p className="small-note">
-                  La séance du jour reste la même sur tous les appareils. Les
-                  nouvelles séances sont proposées au changement de date, à
-                  l’heure de Paris. Les séances bonus sont facultatives.
+                  Les propositions du jour sont partagées entre les appareils.
+                  Elles varient au changement de date, à l’heure de Paris, et
+                  reviennent pour permettre la répétition. Chaque atelier
+                  terminé est enregistré séparément ; un essai interrompu ne
+                  l’est pas.
                 </p>
               </section>
               <section className="panel writing-portfolio">
@@ -987,9 +1100,11 @@ function App() {
                           </span>
                           <div>
                             <strong>
-                              {a.missionId === DAILY_ID
-                                ? `${a.round ? "Aventure bonus" : "Aventure du jour"} · ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(a.day))}`
-                                : attemptMission(a).title}
+                              {a.questionIds?.length === 1
+                                ? attemptMission(a).title
+                                : a.missionId === DAILY_ID
+                                  ? `${a.round ? "Aventure bonus" : "Aventure du jour"} · ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(a.day))}`
+                                  : attemptMission(a).title}
                             </strong>
                             <span>
                               {new Intl.DateTimeFormat("fr-FR", {
@@ -999,10 +1114,12 @@ function App() {
                             </span>
                           </div>
                           <span>
-                            {scoreAttempt(a)} /{" "}
-                            {assessedQuestions(attemptMission(a).questions)}
+                            {assessedQuestions(attemptMission(a).questions)
+                              ? `${scoreAttempt(a)} / ${assessedQuestions(attemptMission(a).questions)}`
+                              : "Manipulation explorée"}
                           </span>
-                          <Stars count={starsFor(a)} />
+                          {assessedQuestions(attemptMission(a).questions) >
+                            0 && <Stars count={starsFor(a)} />}
                         </div>
                       ))}
                   </div>

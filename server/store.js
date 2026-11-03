@@ -1,3 +1,4 @@
+import { createFoundationPlan, foundationLabel } from "../src/foundations.js";
 import pg from "pg";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -86,10 +87,20 @@ export async function createStore() {
       }).attempts[0];
       return change(({ progress }) => {
         if (clean.missionId === DAILY_ID) {
-          const plan = createDailyPlan(progress, clean.day, clean.round);
+          const isHands = clean.questionIds.length === 1;
+          const plan = isHands
+            ? progress.dailyPlans?.find(
+                (p) =>
+                  p.day === clean.day &&
+                  p.round === clean.round &&
+                  p.questionIds.includes(clean.questionIds[0]),
+              )
+            : createDailyPlan(progress, clean.day, clean.round);
           if (
-            JSON.stringify(plan.questionIds) !==
-            JSON.stringify(clean.questionIds)
+            !plan ||
+            (!isHands &&
+              JSON.stringify(plan.questionIds) !==
+                JSON.stringify(clean.questionIds))
           )
             throw new ConflictError(
               "Cette séance ne correspond pas au carnet. Rechargez la page.",
@@ -118,9 +129,14 @@ export async function createStore() {
       const day = dayKey();
       return change(({ progress }) => {
         let round = 0;
-        const plans = progress.dailyPlans || [];
+        const plans = (progress.dailyPlans || []).filter(
+          (p) => p.questionIds.length === 8,
+        );
         const completed = progress.attempts.filter(
-          (a) => a.missionId === DAILY_ID && a.day === day,
+          (a) =>
+            a.missionId === DAILY_ID &&
+            a.day === day &&
+            a.questionIds.length === 8,
         );
         if (extra) {
           if (!completed.some((a) => a.round === 0))
@@ -147,11 +163,19 @@ export async function createStore() {
         }
         const plan = createDailyPlan(progress, day, round);
         if (plans.some((p) => p.day === day && p.round === round)) return null;
-        return { ...progress, dailyPlans: [...plans, plan] };
+        return {
+          ...progress,
+          dailyPlans: [...(progress.dailyPlans || []), plan],
+        };
       }).then((result) => {
-        const plans = result.progress.dailyPlans.filter((p) => p.day === day);
+        const plans = result.progress.dailyPlans.filter(
+          (p) => p.day === day && p.questionIds.length === 8,
+        );
         const completed = result.progress.attempts.filter(
-          (a) => a.missionId === DAILY_ID && a.day === day,
+          (a) =>
+            a.missionId === DAILY_ID &&
+            a.day === day &&
+            a.questionIds.length === 8,
         );
         const plan = extra
           ? plans
@@ -163,6 +187,36 @@ export async function createStore() {
           : plans.find((p) => p.round === 0);
         return { ...result, plan };
       });
+    },
+    atelier(theme) {
+      if (!foundationLabel(theme)) throw new Error("Activité invalide.");
+      const day = dayKey();
+      return change(({ progress }) => {
+        const plan = createFoundationPlan(day, progress.foundationLevel || 1);
+        return progress.dailyPlans?.some(
+          (p) => p.day === day && p.round === plan.round,
+        )
+          ? null
+          : { ...progress, dailyPlans: [...(progress.dailyPlans || []), plan] };
+      }).then((result) => {
+        const full = result.progress.dailyPlans.find(
+          (p) =>
+            p.day === day &&
+            p.round === 99 + (result.progress.foundationLevel || 1),
+        );
+        const index = ["compter", "lettres", "observer"].indexOf(theme);
+        return {
+          ...result,
+          plan: { ...full, questionIds: [full.questionIds[index]] },
+        };
+      });
+    },
+    foundationLevel(level) {
+      if (![1, 2, 3].includes(level)) throw new Error("Palier invalide.");
+      return change(({ progress }) => ({
+        ...progress,
+        foundationLevel: level,
+      }));
     },
     rename(name) {
       const clean = validateProgress({ ...emptyProgress(), name }).name;

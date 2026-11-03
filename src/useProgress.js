@@ -158,7 +158,10 @@ export function useProgress() {
     } catch (error) {
       const plan = server.current.progress.dailyPlans
         ?.filter(
-          (p) => p.day === dayKey() && (extra ? p.round > 0 : p.round === 0),
+          (p) =>
+            p.day === dayKey() &&
+            p.questionIds.length === 8 &&
+            (extra ? p.round > 0 : p.round === 0),
         )
         .find(
           (p) =>
@@ -173,6 +176,31 @@ export function useProgress() {
       if (plan) return dailyMission(plan);
       throw error;
     }
+  };
+  const startAtelier = async (theme) => {
+    try {
+      const payload = await request("atelier", "POST", { theme });
+      accept(payload);
+      return dailyMission(payload.plan);
+    } catch (error) {
+      const p = server.current.progress.dailyPlans?.find(
+        (p) =>
+          p.day === dayKey() &&
+          p.round === 99 + (server.current.progress.foundationLevel || 1) &&
+          p.questionIds.length === 3,
+      );
+      if (p)
+        return dailyMission({
+          ...p,
+          questionIds: [
+            p.questionIds[["compter", "lettres", "observer"].indexOf(theme)],
+          ],
+        });
+      throw error;
+    }
+  };
+  const setFoundationLevel = async (level) => {
+    accept(await request("learning-level", "PATCH", { level }));
   };
   const rename = async (name) => {
     accept(await request("profile", "PATCH", { name }));
@@ -211,6 +239,8 @@ export function useProgress() {
     revision: server.current.revision,
     saveAttempt,
     startDaily,
+    startAtelier,
+    setFoundationLevel,
     rename,
     replace,
     migrate,

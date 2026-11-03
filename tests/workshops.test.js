@@ -16,7 +16,7 @@ import {
 } from "../src/progress.js";
 import { createDailyPlan, dailyMission, skillSummary } from "../src/daily.js";
 test("historical v1 questions and answer order remain unchanged", () => {
-  const old = questionBank.filter((q) => !q.id.endsWith("-v2"));
+  const old = questionBank.filter((q) => q.id.includes("-v1-"));
   assert.equal(old.length, 891);
   assert.equal(
     createHash("sha256").update(JSON.stringify(old)).digest("hex"),

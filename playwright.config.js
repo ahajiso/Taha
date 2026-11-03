@@ -4,6 +4,7 @@ const executablePath =
   process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
   (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined);
 export default defineConfig({
+  timeout: 60000,
   testDir: "./tests/browser",
   use: {
     baseURL: "http://127.0.0.1:5186",

@@ -1,3 +1,4 @@
+import { parseHandsResponse } from "./responses.js";
 import { missions } from "./data.js";
 import { questionBank, questionById, skills } from "./questionBank.js";
 export const DAILY_ID = "daily-v1";
@@ -44,7 +45,13 @@ export function attemptQuestions(a) {
 export function dailyMission(plan) {
   return {
     id: DAILY_ID,
-    title: plan.round ? "Une aventure bonus" : "Mon aventure du jour",
+    title:
+      plan.questionIds.length === 1 &&
+      questionById.get(plan.questionIds[0])?.mode === "hands"
+        ? questionById.get(plan.questionIds[0]).hands.title
+        : plan.round
+          ? "Une aventure bonus"
+          : "Mon aventure du jour",
     skill: "Ma séance de CP",
     subject: "daily",
     duration: 10,
@@ -61,7 +68,11 @@ export function skillSummary(attempts) {
       if (!q) return;
       const list = result[q.skill] || (result[q.skill] = []);
       list.push({
-        correct: q.mode === "creative" ? null : a.answers[i] === q.answer,
+        correct: ["creative", "hands"].includes(q.mode)
+          ? null
+          : a.answers[i] === q.answer,
+        practice:
+          q.mode === "hands" ? parseHandsResponse(q, a.responses?.[i]) : null,
         date: a.date,
         questionId: q.id,
       });
@@ -69,12 +80,21 @@ export function skillSummary(attempts) {
   return Object.entries(skills).map(([id, label]) => {
     const records = (result[id] || []).slice(-12);
     const assessed = records.filter((r) => r.correct !== null);
-    const productionCount = records.filter((r) => r.correct === null).length;
+    const practices = records.filter((r) => r.practice);
+    const practiceCount = practices.length;
+    const independentCount = practices.filter(
+      (r) => r.practice.tries === 0 && !r.practice.helped,
+    ).length;
+    const productionCount = records.filter(
+      (r) => r.correct === null && !r.practice,
+    ).length;
     const correct = assessed.filter((r) => r.correct).length;
     return {
       id,
       label,
       productionCount,
+      practiceCount,
+      independentCount,
       seen: assessed.length,
       correct,
       ratio: assessed.length ? correct / assessed.length : 0,
@@ -140,7 +160,11 @@ export function createDailyPlan(progress, day, round = 0) {
       if (q?.id)
         latest.set(q.id, {
           day: a.day || dayKey(new Date(a.date)),
-          correct: q.mode === "creative" ? null : a.answers[i] === q.answer,
+          correct: ["creative", "hands"].includes(q.mode)
+            ? null
+            : a.answers[i] === q.answer,
+          practice:
+            q.mode === "hands" ? parseHandsResponse(q, a.responses?.[i]) : null,
         });
     });
   const selected = [];
@@ -156,7 +180,12 @@ export function createDailyPlan(progress, day, round = 0) {
             : skill === "lecture-jeu"
               ? (cycle % 2 === 0) === (q.mode === "order")
               : true;
-        return q.skill === skill && !selected.includes(q.id) && formatAllowed;
+        return (
+          q.mode !== "hands" &&
+          q.skill === skill &&
+          !selected.includes(q.id) &&
+          formatAllowed
+        );
       })
       .map((q) => {
         const last = latest.get(q.id);
