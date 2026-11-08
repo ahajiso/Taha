@@ -46,7 +46,7 @@ export function dailyMission(plan) {
   return {
     id: DAILY_ID,
     title:
-      plan.questionIds.length === 1 &&
+      plan.questionIds.length > 0 &&
       questionById.get(plan.questionIds[0])?.mode === "hands"
         ? questionById.get(plan.questionIds[0]).hands.title
         : plan.round

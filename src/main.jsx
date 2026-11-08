@@ -329,6 +329,7 @@ function App() {
           <GentleSession
             key={activeMission.questionIds[0]}
             mission={activeMission}
+            attempts={attempts}
             onFinish={saveAttempt}
             onClose={() => setActiveMission(null)}
           />
@@ -866,13 +867,17 @@ function App() {
                 </p>
                 <div className="parent-levels">
                   {[
-                    [1, "Départ", "Quantités 1 à 3 · a, i, o · couleurs"],
+                    [1, "Départ", "Nombres jusqu’à 6 · syllabes · mots courts"],
                     [
                       2,
                       "Je prends confiance",
-                      "Quantités 1 à 5 · voyelles · formes",
+                      "Nombres jusqu’à 10 · mots et petits problèmes",
                     ],
-                    [3, "Je poursuis", "Quantités 1 à 10 · petits mots · tri"],
+                    [
+                      3,
+                      "Je poursuis",
+                      "Nombres jusqu’à 20 · calculs plus variés",
+                    ],
                   ].map(([level, label, detail]) => (
                     <button
                       key={level}

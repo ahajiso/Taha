@@ -132,9 +132,7 @@ try {
       "90",
     ]);
   } catch (error) {
-    console.error(
-      run("docker", [...composeArgs, "logs", "--tail", "30", "taha-app"]),
-    );
+    console.error(run("docker", [...composeArgs, "logs", "--tail", "30"]));
     const failedContainer = run("docker", [
       ...composeArgs,
       "ps",
@@ -435,9 +433,9 @@ try {
   );
   const simple = await api("atelier", "POST", { theme: "compter" });
   assert.equal(simple.status, 200);
-  assert.equal(simple.body.plan.round, 100);
+  assert.equal(simple.body.plan.round, 200);
   const simpleQuestion = dailyMission(simple.body.plan).questions[0];
-  assert.ok(simpleQuestion.hands.quantity <= 3);
+  assert.ok(simpleQuestion.hands.quantity <= 6);
   const childContext = await browser.newContext({
     httpCredentials: { username: "parent", password },
   });
@@ -445,9 +443,13 @@ try {
   await childPage.goto(base);
   await childPage.getByRole("button", { name: /Je compte/ }).click();
   await answerFoundation(childPage.getByRole("dialog"), simpleQuestion);
+  await childPage.getByText("Une étape de plus !", { exact: true }).waitFor();
   await childPage
-    .getByText("Tu as terminé cet atelier.", { exact: true })
-    .waitFor();
+    .getByRole("button", { name: "Faire une pause", exact: true })
+    .click();
+  await childPage.reload();
+  await childPage.getByRole("button", { name: /Je compte/ }).click();
+  await childPage.getByLabel("Étape 2 sur 6").waitFor();
   const afterSimple = (await api("progress")).body.progress;
   const manipulation = afterSimple.attempts.find(
     (a) => a.questionIds?.length === 1,
@@ -461,7 +463,7 @@ try {
   assert.equal((await api("daily", "POST", { extra: true })).status, 200);
   assert.ok(
     (await api("progress")).body.progress.dailyPlans.some(
-      (p) => p.round === 100,
+      (p) => p.round === 200,
     ),
   );
   assert.equal(
@@ -469,8 +471,11 @@ try {
     200,
   );
   const letters = await api("atelier", "POST", { theme: "lettres" });
-  assert.equal(letters.body.plan.round, 102);
-  assert.equal(dailyMission(letters.body.plan).questions[0].hands.kind, "word");
+  assert.equal(letters.body.plan.round, 202);
+  assert.equal(
+    dailyMission(letters.body.plan).questions[0].hands.kind,
+    "match",
+  );
   await childContext.close();
   console.log(
     "✓ Simple workshops save independently in PostgreSQL, coexist with previous plans and retain the parent’s selected level.",

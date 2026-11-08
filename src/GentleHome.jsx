@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
 import { X, Volume2, Check, RotateCcw } from "lucide-react";
 import { DAILY_ID, dayKey } from "./daily.js";
-import { foundationLabel } from "./foundations.js";
+import {
+  foundationLabel,
+  createJourneyPlan,
+  journeyThemePlan,
+} from "./foundations.js";
 function Shape({ shape, color = "#6d9fba" }) {
   return (
     <span
@@ -32,6 +36,7 @@ export function GentleHome({
       .map((a) => a.questionIds[0]),
   );
   const level = progress.foundationLevel || 1;
+  const today = createJourneyPlan(dayKey(), level);
   return (
     <main className="gentle-home">
       <header>
@@ -43,7 +48,7 @@ export function GentleHome({
       <section className="gentle-welcome">
         <span>Bonjour {progress.name}</span>
         <h1>Qu’as-tu envie d’essayer ?</h1>
-        <p>Un petit atelier à la fois. Tu peux le refaire.</p>
+        <p>Une aventure en six étapes. Tu peux faire une pause.</p>
       </section>
       <div className="gentle-choices">
         {["compter", "lettres", "observer"].map((theme, i) => (
@@ -73,21 +78,20 @@ export function GentleHome({
             <strong>{foundationLabel(theme)}</strong>
             <small>
               {i === 0
-                ? level === 1
-                  ? "De 1 à 3"
-                  : level === 2
-                    ? "De 1 à 5"
-                    : "De 1 à 10"
+                ? "Compter et résoudre des histoires"
                 : i === 1
-                  ? level === 3
-                    ? "Des petits mots"
-                    : "Une lettre à la fois"
-                  : level === 1
-                    ? "Une couleur"
-                    : level === 2
-                      ? "Une forme"
-                      : "Une couleur à trier"}
+                  ? "Syllabes, mots et écriture"
+                  : "Plantes, eau, animaux et sens"}
             </small>
+            <span className="journey-card-progress">
+              {
+                journeyThemePlan(today, theme).questionIds.filter((id) =>
+                  completed.has(id),
+                ).length
+              }{" "}
+              / 6 étapes explorées
+            </span>
+            <small>Environ 5 à 10 minutes, à ton rythme</small>
           </button>
         ))}
       </div>
@@ -117,7 +121,7 @@ export function GentleHome({
       <footer>
         <span>
           {completed.size
-            ? `${completed.size} petit${completed.size > 1 ? "s" : ""} atelier${completed.size > 1 ? "s" : ""} exploré${completed.size > 1 ? "s" : ""} aujourd’hui`
+            ? `${completed.size} étape${completed.size > 1 ? "s" : ""} explorée${completed.size > 1 ? "s" : ""} aujourd’hui`
             : "Tu peux commencer où tu veux."}
         </span>
         <p>
@@ -129,8 +133,20 @@ export function GentleHome({
     </main>
   );
 }
-export function GentleSession({ mission, onFinish, onClose }) {
-  const q = mission.questions[0],
+export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
+  const [index, setIndex] = useState(() => {
+    const first = mission.questionIds.findIndex(
+      (id) =>
+        !attempts.some(
+          (a) =>
+            a.day === mission.day &&
+            a.round === mission.round &&
+            a.questionIds?.includes(id),
+        ),
+    );
+    return Math.max(0, first);
+  });
+  const q = mission.questions[index],
     material = q.hands;
   const dialog = useRef(null);
   useEffect(() => {
@@ -143,6 +159,7 @@ export function GentleSession({ mission, onFinish, onClose }) {
       window.speechSynthesis?.cancel();
     };
   }, []);
+  const [paperTrace, setPaperTrace] = useState(false);
   const [trace, setTrace] = useState([]),
     [tracing, setTracing] = useState(false);
   const tracePoint = (e) => {
@@ -173,13 +190,17 @@ export function GentleSession({ mission, onFinish, onClose }) {
   };
   const wordLetters = material.word?.split("").reverse();
   const value = () =>
-    material.kind === "quantity"
+    ["quantity", "story"].includes(material.kind)
       ? String(placed)
       : material.kind === "word"
         ? letters.map((i) => wordLetters[i]).join("")
         : material.kind === "sort"
           ? [...picked].sort((a, b) => a - b).join(",")
-          : selected;
+          : material.kind === "trace"
+            ? trace.length > 2 || paperTrace
+              ? material.target
+              : ""
+            : selected;
   const reset = () => {
     setPlaced(0);
     setSelected(null);
@@ -189,6 +210,8 @@ export function GentleSession({ mission, onFinish, onClose }) {
     setHelped(false);
     setMessage("");
     setTrace([]);
+    setPaperTrace(false);
+    setTracing(false);
     setStage("show");
   };
   const check = async () => {
@@ -196,11 +219,15 @@ export function GentleSession({ mission, onFinish, onClose }) {
     if (value() !== material.target) {
       setTries((n) => Math.min(50, n + 1));
       setMessage(
-        material.kind === "quantity"
-          ? placed < material.quantity
-            ? "Il reste des places. Tu peux ajouter une bille."
-            : "Il y a des billes en trop. Tu peux en retirer."
-          : "Regarde le modèle. Tu peux essayer encore.",
+        material.kind === "story"
+          ? "Reprends l’histoire : compte ce qui arrive ou ce qui reste. Tu peux modifier ton panier."
+          : material.kind === "trace"
+            ? "Suis les lettres avec ton doigt, ou demande à un adulte de te montrer."
+            : material.kind === "quantity"
+              ? placed < material.quantity
+                ? "Il reste des places. Tu peux ajouter une bille."
+                : "Il y a des billes en trop. Tu peux en retirer."
+              : "Regarde le modèle. Tu peux essayer encore.",
       );
       return;
     }
@@ -212,7 +239,7 @@ export function GentleSession({ mission, onFinish, onClose }) {
       date: new Date().toISOString(),
       day: mission.day,
       round: mission.round,
-      questionIds: mission.questionIds,
+      questionIds: [q.id],
       answers: [q.answer],
       responses: [response],
     };
@@ -237,21 +264,24 @@ export function GentleSession({ mission, onFinish, onClose }) {
             ))}
           </div>
         </>
-      ) : material.kind === "letter" ? (
+      ) : ["letter", "trace"].includes(material.kind) ? (
         <>
           <svg
             className="letter-trace"
             viewBox="0 0 180 180"
             role="img"
-            aria-label={`La lettre ${material.target}, à suivre avec le doigt`}
+            aria-label={`${material.kind === "trace" ? "Le mot" : "La lettre"} ${material.target}, à suivre avec le doigt`}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setTracing(true);
-              setTrace([tracePoint(e)]);
+              const point = tracePoint(e);
+              setTrace((old) => [...old, "|", point]);
             }}
             onPointerMove={(e) => {
-              if (tracing)
-                setTrace((old) => [...old.slice(-499), tracePoint(e)]);
+              if (tracing) {
+                const point = tracePoint(e);
+                setTrace((old) => [...old.slice(-499), point]);
+              }
             }}
             onPointerUp={() => setTracing(false)}
             onPointerCancel={() => setTracing(false)}
@@ -260,19 +290,30 @@ export function GentleSession({ mission, onFinish, onClose }) {
               x="90"
               y="134"
               textAnchor="middle"
-              fontSize="150"
+              fontSize={
+                material.kind === "trace"
+                  ? Math.min(70, 240 / material.word.length)
+                  : 150
+              }
               fill="#d4aaa1"
             >
               {material.target}
             </text>
-            <polyline
-              points={trace.join(" ")}
-              fill="none"
-              stroke="#7aa5b9"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            {trace
+              .join(" ")
+              .split("|")
+              .filter(Boolean)
+              .map((points, i) => (
+                <polyline
+                  key={i}
+                  points={points}
+                  fill="none"
+                  stroke="#7aa5b9"
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ))}
           </svg>
           <button className="trace-clear" onClick={() => setTrace([])}>
             Effacer le tracé
@@ -283,6 +324,10 @@ export function GentleSession({ mission, onFinish, onClose }) {
           <span className="word-picture">{material.symbol}</span>
           <span className="letter-model small-word">{material.word}</span>
         </>
+      ) : ["match", "story"].includes(material.kind) ? (
+        <span className="discovery-picture" aria-hidden="true">
+          {material.symbol}
+        </span>
       ) : material.kind === "shape" ? (
         <Shape shape={material.shape} />
       ) : (
@@ -315,10 +360,25 @@ export function GentleSession({ mission, onFinish, onClose }) {
           <X size={22} />
         </button>
         <span className="gentle-atelier-label">{mission.title}</span>
+        <div
+          className="journey-position"
+          aria-label={`Étape ${index + 1} sur ${mission.questions.length}`}
+        >
+          <span>
+            Étape {index + 1} sur {mission.questions.length}
+          </span>
+          <progress
+            max={mission.questions.length}
+            value={index + (stage === "done" ? 1 : 0)}
+          />
+        </div>
         {confirmClose ? (
           <>
             <h2>Faire une pause ?</h2>
-            <p>Cet essai n’est pas encore enregistré.</p>
+            <p>
+              Les étapes terminées sont conservées. Cet essai en cours n’est pas
+              encore enregistré.
+            </p>
             <div className="gentle-actions">
               <button onClick={onClose}>Quitter l’atelier</button>
               <button className="strong" onClick={() => setConfirmClose(false)}>
@@ -329,8 +389,15 @@ export function GentleSession({ mission, onFinish, onClose }) {
         ) : stage === "done" ? (
           <>
             <div className="done-sprout">🌱</div>
-            <h2>Tu as terminé cet atelier.</h2>
-            <p>Tu as pris le temps d’essayer.</p>
+            <h2>
+              {index === mission.questions.length - 1
+                ? "Tu as terminé ce parcours !"
+                : "Une étape de plus !"}
+            </h2>
+            <p>
+              {material.feedback ||
+                "Tu as pris le temps d’essayer et d’observer."}
+            </p>
             <p className="gentle-save" role="status">
               {saved
                 ? "Ton atelier est enregistré."
@@ -343,11 +410,35 @@ export function GentleSession({ mission, onFinish, onClose }) {
               <p>{material.offline}</p>
             </div>
             <div className="gentle-actions">
-              <button onClick={reset}>
-                <RotateCcw size={16} /> Recommencer
-              </button>
-              <button className="strong" onClick={onClose}>
-                Choisir un autre atelier
+              {index < mission.questions.length - 1 ? (
+                <button
+                  className="strong"
+                  onClick={() => {
+                    setIndex((n) => n + 1);
+                    reset();
+                  }}
+                >
+                  Étape suivante
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    setIndex(0);
+                    reset();
+                  }}
+                >
+                  <RotateCcw size={16} /> Refaire le parcours
+                </button>
+              )}
+              <button
+                className={
+                  index === mission.questions.length - 1 ? "strong" : ""
+                }
+                onClick={onClose}
+              >
+                {index === mission.questions.length - 1
+                  ? "Choisir un autre atelier"
+                  : "Faire une pause"}
               </button>
             </div>
           </>
@@ -373,12 +464,43 @@ export function GentleSession({ mission, onFinish, onClose }) {
               </>
             ) : (
               <>
-                {material.kind === "quantity" ? (
+                {["quantity", "story"].includes(material.kind) ? (
                   <>
-                    <div className="quantity-label">{material.quantity}</div>
+                    {material.kind === "story" && (
+                      <div className="story-scene">
+                        <p>{q.prompt}</p>
+                        <div className="story-group">
+                          <span>
+                            {Array.from(
+                              { length: material.initial },
+                              (_, i) => (
+                                <i key={i}>{material.symbol}</i>
+                              ),
+                            )}
+                          </span>
+                          <b>{material.operation === "plus" ? "+" : "−"}</b>
+                          <span>
+                            {Array.from({ length: material.change }, (_, i) => (
+                              <i key={i}>{material.symbol}</i>
+                            ))}
+                          </span>
+                          <b>= ?</b>
+                        </div>
+                      </div>
+                    )}
+                    <div className="quantity-label">
+                      {material.kind === "story"
+                        ? "Mon panier"
+                        : material.quantity}
+                    </div>
                     <div className="quantity-tray" aria-label="Ton plateau">
                       {Array.from(
-                        { length: Math.max(material.quantity, placed) },
+                        {
+                          length:
+                            material.kind === "story"
+                              ? Math.max(1, placed)
+                              : Math.max(material.quantity, placed),
+                        },
                         (_, i) => (
                           <button
                             key={i}
@@ -389,29 +511,72 @@ export function GentleSession({ mission, onFinish, onClose }) {
                             }}
                             aria-label={
                               i < placed
-                                ? `Retirer la bille ${i + 1}`
+                                ? `Retirer ${material.kind === "story" ? "la pomme" : "la bille"} ${i + 1}`
                                 : `Place vide ${i + 1}`
                             }
-                            className={`${i < placed ? "filled" : "empty"} ${i >= material.quantity ? "excess" : ""}`}
+                            className={`${i < placed ? "filled" : "empty"} ${material.kind !== "story" && i >= material.quantity ? "excess" : ""}`}
                           >
-                            {i < placed && <span className="simple-bead" />}
+                            {i < placed &&
+                              (material.kind === "story" ? (
+                                <span className="basket-object">🍎</span>
+                              ) : (
+                                <span className="simple-bead" />
+                              ))}
                           </button>
                         ),
                       )}
                     </div>
                     <button
                       className="add-bead"
-                      disabled={placed >= 10}
+                      disabled={placed >= 20}
                       onClick={() => {
                         setPlaced((n) => n + 1);
                         setMessage("");
                       }}
                     >
-                      <span className="simple-bead" /> Ajouter une bille
+                      <span className="simple-bead" />{" "}
+                      {material.kind === "story"
+                        ? "Ajouter une pomme"
+                        : "Ajouter une bille"}
                     </button>
                     <p className="tiny-guide">
-                      Touche une bille du plateau pour la retirer.
+                      {material.kind === "story"
+                        ? "Touche une pomme du panier pour la retirer."
+                        : "Touche une bille du plateau pour la retirer."}
                     </p>
+                  </>
+                ) : material.kind === "trace" ? (
+                  <>
+                    {model}
+                    <p className="tiny-guide">
+                      Suis les lettres, ou essaie sur une feuille avec un
+                      adulte. Ce tracé est libre et n’est pas noté.
+                    </p>
+                    <button
+                      className="show-again"
+                      aria-pressed={paperTrace}
+                      onClick={() => setPaperTrace(true)}
+                    >
+                      J’ai essayé sur papier
+                    </button>
+                  </>
+                ) : material.kind === "match" ? (
+                  <>
+                    <span className="discovery-picture" aria-hidden="true">
+                      {material.symbol}
+                    </span>
+                    <div className="material-options match-options">
+                      {material.choices.map((c) => (
+                        <button
+                          key={c.value}
+                          aria-pressed={selected === c.value}
+                          onClick={() => choose(c.value)}
+                        >
+                          <span aria-hidden="true">{c.symbol}</span>
+                          <strong>{c.label}</strong>
+                        </button>
+                      ))}
+                    </div>
                   </>
                 ) : material.kind === "word" ? (
                   <>
@@ -436,7 +601,10 @@ export function GentleSession({ mission, onFinish, onClose }) {
                       {wordLetters.map((l, i) => (
                         <button
                           key={i}
-                          disabled={letters.includes(i)}
+                          disabled={
+                            letters.includes(i) ||
+                            letters.length >= material.word.length
+                          }
                           onClick={() => {
                             setLetters((old) => [...old, i]);
                             setMessage("");

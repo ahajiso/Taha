@@ -37,7 +37,9 @@ export function validateProgress(value) {
       Number.isInteger(a.round) &&
       a.round >= 0 &&
       (a.round <= 9 ||
-        (a.round >= 100 && a.round <= 102 && isFoundationIds(a.questionIds))) &&
+        (((a.round >= 100 && a.round <= 102) ||
+          (a.round >= 200 && a.round <= 202)) &&
+          isFoundationIds(a.questionIds))) &&
       Array.isArray(a.questionIds) &&
       (a.questionIds.length === DAILY_SIZE ||
         (a.questionIds.length === 1 && isFoundationIds(a.questionIds))) &&
@@ -93,14 +95,15 @@ export function validateProgress(value) {
           p.round < 0 ||
           (p.round > 9 &&
             !(
-              p.round >= 100 &&
-              p.round <= 102 &&
+              ((p.round >= 100 && p.round <= 102) ||
+                (p.round >= 200 && p.round <= 202)) &&
               isFoundationIds(p.questionIds)
             )) ||
           !Array.isArray(p.questionIds) ||
           !(
             p.questionIds.length === DAILY_SIZE ||
-            (p.questionIds.length === 3 && isFoundationIds(p.questionIds))
+            ([3, 18].includes(p.questionIds.length) &&
+              isFoundationIds(p.questionIds))
           ) ||
           new Set(p.questionIds).size !== p.questionIds.length ||
           p.questionIds.some((id) => !questionById.has(id)) ||

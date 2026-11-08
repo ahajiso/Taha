@@ -52,6 +52,8 @@ Si la commande `tailscale` n’est pas dans le PATH, utiliser `/Applications/Tai
 
 La sélection est locale à l’application : pas d’abonnement, d’API d’IA ni de génération de questions non vérifiées au moment du jeu. La banque est finie et les révisions sont intentionnelles. Son contenu peut être enrichi lors de futures mises à jour.
 
-## Accueil simplifié et progression
+## Parcours quotidiens et progression
 
-Après la mise à jour, l’accueil propose les trois ateliers « Je compte », « Je joue avec les lettres » et « J’observe ». Chaque atelier terminé est enregistré séparément dans PostgreSQL. Le parent choisit le palier dans « Espace parent » ; aucun passage automatique à un niveau supérieur n’est imposé. L’ancienne progression reste conservée, et les anciennes séances restent accessibles par « Parcours précédents (parent) ».
+L’accueil propose trois parcours de six étapes : « Je compte », « Je joue avec les lettres » et « J’observe ». Chaque étape terminée est enregistrée séparément dans PostgreSQL. Un parcours interrompu reprend à la première étape non terminée du jour ; l’essai en cours, avant validation, n’est pas conservé. Les propositions du jour sont identiques sur les différents appareils et changent à la date suivante, à l’heure de Paris.
+
+Le parent choisit le palier dans « Espace parent » ; aucun passage automatique à un niveau supérieur n’est imposé. L’ancienne progression reste conservée, et les anciennes séances restent accessibles par « Parcours précédents (parent) ».

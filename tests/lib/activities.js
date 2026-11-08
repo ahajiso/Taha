@@ -42,11 +42,28 @@ export async function answerFoundation(dialog, q) {
     .getByRole("button", { name: "À moi d’essayer", exact: true })
     .click();
   const h = q.hands;
-  if (h.kind === "quantity") {
+  if (["quantity", "story"].includes(h.kind)) {
     for (let i = 0; i < h.quantity; i++)
       await dialog
-        .getByRole("button", { name: "Ajouter une bille", exact: true })
+        .getByRole("button", {
+          name: h.kind === "story" ? "Ajouter une pomme" : "Ajouter une bille",
+          exact: true,
+        })
         .click();
+  } else if (h.kind === "trace") {
+    const box = await dialog.locator(".letter-trace").boundingBox();
+    const mouse = dialog.page().mouse;
+    await mouse.move(box.x + 30, box.y + 70);
+    await mouse.down();
+    await mouse.move(box.x + 110, box.y + 100, { steps: 8 });
+    await mouse.up();
+  } else if (h.kind === "match") {
+    await dialog
+      .getByRole("button", {
+        name: h.choices.find((c) => c.value === h.target).label,
+        exact: true,
+      })
+      .click();
   } else if (h.kind === "letter")
     await dialog
       .getByRole("button", { name: `Lettre ${h.target}`, exact: true })
@@ -56,6 +73,8 @@ export async function answerFoundation(dialog, q) {
       await dialog
         .locator(".gentle-word-bank")
         .getByRole("button", { name: l, exact: true })
+        .and(dialog.locator("button:enabled"))
+        .first()
         .click();
   } else if (h.kind === "sort") {
     for (const i of h.target.split(","))

@@ -91,3 +91,82 @@ test("fabricated finished values and invalid response metadata are rejected", ()
       }),
     );
 });
+
+test("CP journeys contain six distinct steps per theme with real word problems and learning content", async () => {
+  const { createJourneyPlan, journeyThemePlan } = await import(
+    "../src/foundations.js"
+  );
+  for (let level = 1; level <= 3; level++)
+    for (let day = 1; day <= 28; day++) {
+      const plan = createJourneyPlan(
+        `2026-11-${String(day).padStart(2, "0")}`,
+        level,
+      );
+      assert.equal(plan.questionIds.length, 18);
+      assert.equal(new Set(plan.questionIds).size, 18);
+      const maths = journeyThemePlan(plan, "compter").questionIds.map((id) =>
+        foundationQuestions.find((q) => q.id === id),
+      );
+      assert.equal(maths.filter((q) => q.hands.operation === "plus").length, 2);
+      assert.equal(
+        maths.filter((q) => q.hands.operation === "moins").length,
+        2,
+      );
+      for (const q of maths.filter((q) => q.hands.kind === "story"))
+        assert.equal(
+          Number(q.hands.target),
+          q.hands.initial +
+            (q.hands.operation === "plus" ? q.hands.change : -q.hands.change),
+        );
+      const letters = journeyThemePlan(plan, "lettres").questionIds.map((id) =>
+        foundationQuestions.find((q) => q.id === id),
+      );
+      assert.equal(letters.filter((q) => q.hands.kind === "trace").length, 1);
+      const science = journeyThemePlan(plan, "observer").questionIds.map((id) =>
+        foundationQuestions.find((q) => q.id === id),
+      );
+      assert.ok(
+        science.every(
+          (q) => q.skill === "sciences" && q.hands.demo && q.hands.offline,
+        ),
+      );
+      for (const q of [...letters, ...science].filter(
+        (q) => q.hands.kind === "match",
+      ))
+        assert.equal(
+          q.hands.choices.filter((c) => c.value === q.hands.target).length,
+          1,
+        );
+      const q = maths[0];
+      const a = {
+        ...attempt(),
+        id: `new-${day}`,
+        round: plan.round,
+        day: plan.day,
+        questionIds: [q.id],
+        responses: [
+          JSON.stringify({ value: q.hands.target, tries: 0, helped: false }),
+        ],
+      };
+      assert.equal(
+        validateProgress({
+          ...emptyProgress(),
+          dailyPlans: [plan],
+          attempts: [a],
+        }).attempts.length,
+        1,
+      );
+    }
+  const today = createJourneyPlan("2026-11-08");
+  assert.notDeepEqual(
+    today.questionIds,
+    createJourneyPlan("2026-11-09").questionIds,
+  );
+  assert.deepEqual(
+    validateProgress({
+      ...emptyProgress(),
+      dailyPlans: [plan, today],
+    }).dailyPlans.map((p) => p.round),
+    [100, 200],
+  );
+});

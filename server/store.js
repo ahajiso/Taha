@@ -1,4 +1,8 @@
-import { createFoundationPlan, foundationLabel } from "../src/foundations.js";
+import {
+  createJourneyPlan,
+  journeyThemePlan,
+  foundationLabel,
+} from "../src/foundations.js";
 import pg from "pg";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -192,7 +196,7 @@ export async function createStore() {
       if (!foundationLabel(theme)) throw new Error("Activité invalide.");
       const day = dayKey();
       return change(({ progress }) => {
-        const plan = createFoundationPlan(day, progress.foundationLevel || 1);
+        const plan = createJourneyPlan(day, progress.foundationLevel || 1);
         return progress.dailyPlans?.some(
           (p) => p.day === day && p.round === plan.round,
         )
@@ -202,12 +206,12 @@ export async function createStore() {
         const full = result.progress.dailyPlans.find(
           (p) =>
             p.day === day &&
-            p.round === 99 + (result.progress.foundationLevel || 1),
+            p.round === 199 + (result.progress.foundationLevel || 1),
         );
-        const index = ["compter", "lettres", "observer"].indexOf(theme);
+
         return {
           ...result,
-          plan: { ...full, questionIds: [full.questionIds[index]] },
+          plan: journeyThemePlan(full, theme),
         };
       });
     },

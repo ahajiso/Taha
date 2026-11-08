@@ -1,3 +1,4 @@
+import { journeyThemePlan } from "./foundations.js";
 import { dailyMission, dayKey } from "./daily.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { emptyProgress, STORAGE_KEY, validateProgress } from "./progress.js";
@@ -186,16 +187,10 @@ export function useProgress() {
       const p = server.current.progress.dailyPlans?.find(
         (p) =>
           p.day === dayKey() &&
-          p.round === 99 + (server.current.progress.foundationLevel || 1) &&
-          p.questionIds.length === 3,
+          p.round === 199 + (server.current.progress.foundationLevel || 1) &&
+          p.questionIds.length === 18,
       );
-      if (p)
-        return dailyMission({
-          ...p,
-          questionIds: [
-            p.questionIds[["compter", "lettres", "observer"].indexOf(theme)],
-          ],
-        });
+      if (p) return dailyMission(journeyThemePlan(p, theme));
       throw error;
     }
   };

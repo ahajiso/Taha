@@ -186,3 +186,463 @@ export const foundationLabel = (theme) =>
     lettres: "Je joue avec les lettres",
     observer: "J’observe",
   })[theme];
+
+// v4 adds longer CP journeys. Published v3 IDs and plans remain readable.
+function journey(id, theme, skill, title, prompt, hands, level = 1) {
+  add(
+    id,
+    theme,
+    theme === "compter" ? "maths" : theme === "lettres" ? "francais" : "monde",
+    skill,
+    title,
+    prompt,
+    hands,
+  );
+  const q = foundationQuestions.at(-1);
+  q.id = q.id.replace("base-v3-", "base-v4-");
+  q.hands.palier = level;
+  q.level = level;
+}
+for (let level = 1; level <= 3; level++) {
+  const max = [0, 6, 10, 20][level];
+  for (let n = 2; n <= max; n++) {
+    journey(
+      `compter-${level}-${n}`,
+      "compter",
+      "nombres",
+      "Le marché des nombres",
+      `Prépare ${n} billes pour le marché.`,
+      {
+        kind: "quantity",
+        quantity: n,
+        target: String(n),
+        demo: "Compte les objets un par un. Tu peux toucher chaque bille pour ne pas en oublier.",
+        offline: `Prépare ${n} objets sur la table, puis fais deux petits groupes.`,
+      },
+      level,
+    );
+    for (const operation of ["plus", "moins"])
+      for (let b = 1; b <= Math.min(n - 1, 4); b++) {
+        const result = operation === "plus" ? n + b : n - b;
+        if (result > max) continue;
+        journey(
+          `histoire-${level}-${operation}-${n}-${b}`,
+          "compter",
+          "problemes",
+          "Les paniers de Taha",
+          operation === "plus"
+            ? `Tu as ${n} pommes. Tu en reçois ${b}. Combien en as-tu maintenant ?`
+            : `Tu as ${n} pommes. Tu en donnes ${b}. Combien en reste-t-il ?`,
+          {
+            kind: "story",
+            quantity: result,
+            target: String(result),
+            initial: n,
+            change: b,
+            operation,
+            symbol: "🍎",
+            demo:
+              operation === "plus"
+                ? "Quand tu reçois des pommes, tu les ajoutes à ton panier. Compte toutes les pommes ensemble."
+                : "Quand tu donnes des pommes, tu les retires du panier. Compte celles qui restent.",
+            feedback: `${n} ${operation === "plus" ? "+" : "−"} ${b} = ${result}. Il y a maintenant ${result} pommes.`,
+            offline: `Rejoue cette histoire avec ${n} bouchons et un adulte.`,
+          },
+          level,
+        );
+      }
+  }
+}
+const wordMaterials = [
+  ["sac", "🎒"],
+  ["bol", "🥣"],
+  ["mur", "🧱"],
+  ["fil", "🧵"],
+  ["bus", "🚌"],
+  ["lune", "🌙"],
+  ["moto", "🏍️"],
+  ["vélo", "🚲"],
+  ["robe", "👗"],
+  ["pile", "🔋"],
+  ["tapis", "▰"],
+  ["tomate", "🍅"],
+];
+for (let i = 0; i < wordMaterials.length; i++) {
+  const [word, symbol] = wordMaterials[i];
+  journey(
+    `construire-${i}`,
+    "lettres",
+    "lecture",
+    "La fabrique des mots",
+    `Construis le mot ${word}.`,
+    {
+      kind: "word",
+      word,
+      symbol,
+      target: word,
+      demo: `Voici le mot ${word}. Regarde chaque lettre, de gauche à droite. Tu vas le reconstruire avec le modèle.`,
+      offline: `Écris ${word} avec des lettres découpées, puis copie-le sur une feuille avec un adulte.`,
+    },
+  );
+  journey(
+    `lire-${i}`,
+    "lettres",
+    "lecture",
+    "Le mot et son image",
+    `Quel mot va avec cette image ?`,
+    {
+      kind: "match",
+      symbol,
+      target: word,
+      choices: [0, 1, 2]
+        .map((j) => {
+          const [label] = wordMaterials[(i + j) % wordMaterials.length];
+          return { value: label, label };
+        })
+        .sort((a, b) => a.value.localeCompare(b.value)),
+      demo: "Observe l’image. Lis les trois petits mots, ou demande à un adulte de les lire avec toi.",
+      feedback: `C’est ${word}. Regarde à nouveau les lettres de ce mot.`,
+      offline: `Dessine ${word} et écris son nom sous le dessin avec un adulte.`,
+    },
+  );
+  journey(
+    `tracer-${i}`,
+    "lettres",
+    "ecriture",
+    "Mon petit atelier d’écriture",
+    `Suis le mot ${word} avec ton doigt.`,
+    {
+      kind: "trace",
+      word,
+      target: word,
+      symbol,
+      demo: `Observe le mot ${word}. Suis les lettres avec ton doigt, puis essaie sur du papier. Ici, ton geste n’est pas noté.`,
+      feedback:
+        "Tu as pris le temps de tracer. Sur papier, un adulte peut te montrer le sens de chaque lettre.",
+      offline: `Sur une feuille, copie ${word}. Un adulte peut guider le sens du tracé. Le tracé à l’écran n’est pas une évaluation de l’écriture.`,
+    },
+  );
+}
+for (const [a, b, c] of [
+  ["ma", "mi", "mo"],
+  ["la", "li", "lo"],
+  ["ra", "ri", "ro"],
+  ["pa", "pi", "po"],
+  ["ta", "ti", "to"],
+  ["sa", "si", "so"],
+]) {
+  for (const target of [a, b, c])
+    journey(
+      `syllabe-${target}`,
+      "lettres",
+      "sons",
+      "Le jeu des syllabes",
+      `Retrouve la syllabe ${target}.`,
+      {
+        kind: "match",
+        target,
+        symbol: "👂",
+        choices: [a, b, c].map((value) => ({ value, label: value })),
+        demo: `Écoute : ${target}. Deux lettres se lisent ensemble. Retrouve ${target} parmi ces trois syllabes.`,
+        feedback: `Ces deux lettres forment ${target}.`,
+        offline: `Avec un adulte, cherche un prénom ou un mot qui commence par ${target}.`,
+      },
+    );
+}
+const discoveries = [
+  [
+    "graine",
+    "🌱",
+    "Une graine a besoin d’eau pour commencer à germer. Verse un peu d’eau, sans la noyer.",
+    "Que donne-t-on à la graine pour l’aider à germer ?",
+    "De l’eau",
+    "💧",
+    "Du sable sec",
+    "🏜️",
+    "Une bille",
+    "🔵",
+    "Fais germer une lentille sur du coton humide avec un adulte. Observe-la plusieurs jours.",
+  ],
+  [
+    "lumiere",
+    "🪴",
+    "Une jeune plante verte a besoin de lumière pour grandir.",
+    "Où la plante peut-elle recevoir de la lumière ?",
+    "Près d’une fenêtre",
+    "🪟",
+    "Dans un placard fermé",
+    "🚪",
+    "Dans une boîte fermée",
+    "📦",
+    "Observe une plante près d’une fenêtre. Dessine ce qui change pendant la semaine.",
+  ],
+  [
+    "racines",
+    "🌱",
+    "Les racines absorbent l’eau dans le sol. Les feuilles reçoivent la lumière.",
+    "Quelle partie de la plante absorbe l’eau dans le sol ?",
+    "Les racines",
+    "🌱",
+    "Les fleurs",
+    "🌸",
+    "Les fruits",
+    "🍎",
+    "Observe les racines d’une lentille germée avec un adulte.",
+  ],
+  [
+    "glace",
+    "🧊",
+    "Un glaçon laissé au chaud fond : la glace devient de l’eau liquide.",
+    "Que devient le glaçon quand il fond ?",
+    "De l’eau",
+    "💧",
+    "Une pierre",
+    "🪨",
+    "Une feuille",
+    "🍃",
+    "Pose un glaçon dans une assiette avec un adulte. Observe-le avant et après.",
+  ],
+  [
+    "gel",
+    "💧",
+    "Quand l’eau est assez refroidie dans le congélateur, elle devient de la glace.",
+    "Que devient l’eau dans un bac placé au congélateur ?",
+    "De la glace",
+    "🧊",
+    "Du sable",
+    "🏜️",
+    "Du bois",
+    "🪵",
+    "Avec un adulte, remplis un petit bac à glaçons et observe le résultat plus tard.",
+  ],
+  [
+    "pierre",
+    "🪨",
+    "Une petite pierre plongée dans l’eau coule : elle descend au fond.",
+    "Où se trouve la pierre après l’avoir plongée dans l’eau ?",
+    "Au fond",
+    "⬇️",
+    "À la surface",
+    "⬆️",
+    "Dans le ciel",
+    "☁️",
+    "Avec un adulte, pose une pierre propre dans un saladier d’eau et observe.",
+  ],
+  [
+    "liege",
+    "🟤",
+    "Un bouchon en liège flotte : il reste à la surface de l’eau.",
+    "Où reste le bouchon en liège dans l’eau ?",
+    "À la surface",
+    "⬆️",
+    "Au fond",
+    "⬇️",
+    "Sous la table",
+    "🪑",
+    "Avec un adulte, compare une pierre et un bouchon en liège dans un saladier d’eau.",
+  ],
+  [
+    "ouie",
+    "👂",
+    "Les oreilles nous permettent d’entendre les sons.",
+    "Avec quoi entends-tu un oiseau chanter ?",
+    "Les oreilles",
+    "👂",
+    "Les yeux",
+    "👀",
+    "Le nez",
+    "👃",
+    "Ferme les yeux près d’un adulte et nomme trois sons autour de toi.",
+  ],
+  [
+    "odorat",
+    "🌼",
+    "Le nez nous permet de sentir les odeurs.",
+    "Avec quoi sens-tu le parfum d’une fleur ?",
+    "Le nez",
+    "👃",
+    "Les oreilles",
+    "👂",
+    "Les pieds",
+    "🦶",
+    "Avec un adulte, sens une fleur ou un fruit connu. Ne goûte pas une plante inconnue.",
+  ],
+  [
+    "vue",
+    "🌈",
+    "Les yeux permettent de voir les formes et les couleurs.",
+    "Avec quoi vois-tu les couleurs d’un arc-en-ciel ?",
+    "Les yeux",
+    "👀",
+    "Le nez",
+    "👃",
+    "Les mains",
+    "🖐️",
+    "Choisis trois objets puis décris leurs couleurs et leurs formes avec un adulte.",
+  ],
+  [
+    "poule",
+    "🐔",
+    "La poule est un oiseau. Son corps porte des plumes.",
+    "Qu’est-ce qui recouvre le corps de la poule ?",
+    "Des plumes",
+    "🪶",
+    "Des poils",
+    "🐈",
+    "Des écailles",
+    "🐟",
+    "Observe des photos de poules et de chats. Décris ce qui recouvre leur corps.",
+  ],
+  [
+    "poisson",
+    "🐟",
+    "Un poisson utilise ses branchies pour respirer dans l’eau.",
+    "Où le poisson respire-t-il avec ses branchies ?",
+    "Dans l’eau",
+    "🌊",
+    "Dans le sable sec",
+    "🏜️",
+    "Sur une branche",
+    "🌳",
+    "Observe un poisson sur une vidéo ou dans un aquarium, sans le toucher.",
+  ],
+  [
+    "ombre",
+    "🔦",
+    "Quand un objet opaque bloque la lumière, une ombre apparaît derrière lui.",
+    "Que peut créer ta main devant une lampe ?",
+    "Une ombre",
+    "✋",
+    "De la pluie",
+    "🌧️",
+    "De la glace",
+    "🧊",
+    "Avec un adulte, fais une ombre avec ta main et une lampe. Ne regarde pas directement la lumière.",
+  ],
+  [
+    "automne",
+    "🍂",
+    "En automne, certains arbres perdent leurs feuilles. Tous les arbres ne le font pas.",
+    "Que peut-on trouver sous ces arbres en automne ?",
+    "Des feuilles tombées",
+    "🍂",
+    "Des glaçons en été",
+    "🧊",
+    "Des coquillages dans les branches",
+    "🐚",
+    "Avec un adulte, observe un arbre dehors et dessine ce que tu vois.",
+  ],
+  [
+    "jour",
+    "☀️",
+    "Le jour, le Soleil éclaire notre partie de la Terre. Il ne faut jamais le regarder directement.",
+    "Quel astre éclaire la Terre pendant le jour ?",
+    "Le Soleil",
+    "☀️",
+    "Une lampe de poche",
+    "🔦",
+    "Une bougie",
+    "🕯️",
+    "Observe avec un adulte la lumière dehors le matin et le soir, sans regarder le Soleil.",
+  ],
+  [
+    "hygiene",
+    "🧼",
+    "Le savon et l’eau aident à nettoyer les mains avant de manger.",
+    "Avec quoi se lave-t-on les mains ?",
+    "De l’eau et du savon",
+    "🧼",
+    "Du sable",
+    "🏜️",
+    "De la peinture",
+    "🎨",
+    "Lave-toi les mains avec un adulte en frottant aussi entre les doigts.",
+  ],
+];
+for (const [i, d] of discoveries.entries()) {
+  const [id, symbol, demo, prompt, target, icon, b, bi, c, ci, offline] = d;
+  const choices = [
+    { value: target, label: target, symbol: icon },
+    { value: b, label: b, symbol: bi },
+    { value: c, label: c, symbol: ci },
+  ];
+  const shift = i % 3;
+  journey(
+    `decouverte-${id}`,
+    "observer",
+    "sciences",
+    "Mon petit laboratoire",
+    prompt,
+    {
+      kind: "match",
+      symbol,
+      demo,
+      target,
+      choices: [...choices.slice(shift), ...choices.slice(0, shift)],
+      feedback: demo,
+      offline,
+    },
+  );
+}
+export const JOURNEY_SIZE = 6;
+export function createJourneyPlan(day, level = 1) {
+  if (
+    ![1, 2, 3].includes(level) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+    !Number.isFinite(Date.parse(day)) ||
+    new Date(day).toISOString().slice(0, 10) !== day
+  )
+    throw new Error("Séance invalide.");
+  const n = Math.floor(Date.parse(day) / 86400000);
+  const pick = (list, count, offset = 0) =>
+    Array.from(
+      { length: count },
+      (_, i) => list[(n * count + offset + i) % list.length].id,
+    );
+  const newQuestions = foundationQuestions.filter((q) =>
+    q.id.startsWith("base-v4-"),
+  );
+  const math = newQuestions.filter(
+    (q) => q.hands.theme === "compter" && q.hands.palier === level,
+  );
+  const counting = math.filter((q) => q.hands.kind === "quantity");
+  const plus = math.filter((q) => q.hands.operation === "plus");
+  const minus = math.filter((q) => q.hands.operation === "moins");
+  const reading = newQuestions.filter((q) => q.hands.theme === "lettres");
+  const words = reading.filter(
+    (q) => q.hands.kind === "word" && (level > 1 || q.hands.word.length <= 4),
+  );
+  const read = reading.filter(
+    (q) => q.id.includes("lire-") && (level > 1 || q.hands.target.length <= 4),
+  );
+  const trace = reading.filter(
+    (q) => q.hands.kind === "trace" && (level > 1 || q.hands.word.length <= 4),
+  );
+  const syllables = reading.filter((q) => q.id.includes("syllabe-"));
+  return {
+    day,
+    round: 199 + level,
+    questionIds: [
+      ...pick(counting, 2),
+      ...pick(plus, 2),
+      ...pick(minus, 2),
+      ...pick(syllables, 2),
+      ...pick(words, 2),
+      ...pick(read, 1),
+      ...pick(trace, 1),
+      ...pick(
+        newQuestions.filter((q) => q.hands.theme === "observer"),
+        6,
+      ),
+    ],
+  };
+}
+export function journeyThemePlan(plan, theme) {
+  return {
+    ...plan,
+    questionIds: plan.questionIds.filter(
+      (id) =>
+        foundationQuestions.find((q) => q.id === id)?.hands.theme === theme,
+    ),
+  };
+}

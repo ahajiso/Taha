@@ -30,15 +30,21 @@ Dans l’environnement cloud, utiliser `npm ci --cache /workspace/.npm-cache` si
 
 `npm run build` compile l’interface. Le déploiement complet utilise les deux cibles `api` et `web` du Dockerfile ainsi que PostgreSQL ; héberger uniquement `dist/` ne suffit plus à enregistrer le carnet.
 
-## Les ateliers pour commencer
+## Des parcours quotidiens en six étapes
 
-L’accueil de Taha propose trois choix : **Je compte**, **Je joue avec les lettres** et **J’observe**. Chaque atelier commence par une courte démonstration, puis laisse l’enfant manipuler : poser des billes, retrouver une lettre, associer une couleur ou une forme. Le bouton « Écouter » lit la consigne quand une voix française est disponible sur l’appareil. Une erreur invite à regarder et à réessayer ; l’enfant peut revoir le modèle autant que nécessaire.
+L’accueil propose trois parcours, avec **six étapes chacun**, soit 18 propositions par jour. Chaque parcours vise environ 5 à 10 minutes, selon le rythme de l’enfant, avec des pauses possibles :
 
-Le départ est volontairement très simple : quantités de 1 à 3, lettres a/i/o et couleurs. Dans l’espace parent, trois paliers permettent de choisir explicitement le point de départ : ces bases, puis quantités jusqu’à 5 et formes, puis quantités jusqu’à 10, petits mots à reconstruire et tri. La difficulté ne monte pas automatiquement. Les propositions varient avec les jours dans ce petit répertoire et peuvent revenir pour être répétées ; il ne s’agit pas de questions inédites générées sans limite.
+- **Je compte** : deux manipulations de quantités, deux petites histoires d’addition et deux de retrait. Les paniers se remplissent et se vident ; les schémas illustrent l’histoire sans remplir la réponse à la place de l’enfant.
+- **Je joue avec les lettres** : deux jeux de syllabes, deux mots à reconstruire, une association entre mot et image, puis un tracé libre d’un mot. Une alternative sur papier permet de poursuivre avec un adulte. Aucun système ne reconnaît ni ne note l’écriture.
+- **J’observe** : six petites découvertes sur les plantes, les états de l’eau, les objets qui flottent ou coulent, les sens, les animaux, les ombres et les saisons. L’explication précède le jeu et une activité réelle est proposée avec un adulte.
 
-Cette version s’inspire de principes de manipulation, de démonstration et de répétition associés à Montessori ; ce n’est pas une méthode Montessori certifiée. Une suggestion prolonge chaque atelier avec des objets réels ou sur papier, accompagné d’un adulte. Le tracé libre au doigt sert à explorer une lettre : il n’est ni reconnu, ni noté, ni sauvegardé comme une production écrite.
+Chaque étape propose une présentation, une consigne à écouter si une voix française est disponible, un essai et une explication. L’enfant peut corriger son choix ou revoir le modèle. Le parcours n’affiche pas de note.
 
-Chaque atelier terminé est enregistré séparément dans PostgreSQL, avec les reprises et le recours à une nouvelle démonstration. L’espace parent présente ces observations sans les convertir en notes. Une activité interrompue avant sa fin n’est pas enregistrée. Le carnet conserve les anciennes séances et les sauvegardes existantes ; les parcours plus avancés restent accessibles via **Espace parent → Parcours précédents (parent)**.
+**Chaque étape terminée se sauvegarde séparément dans PostgreSQL.** En quittant puis en rouvrant le parcours, y compris sur un autre appareil à jour, l’enfant reprend à la première étape non terminée. Après les six étapes, il peut refaire le parcours. Les propositions restent partagées pendant la journée, changent à la date suivante (heure de Paris), et reviennent pour consolider les apprentissages. Le répertoire est fini : 233 manipulations et variantes de problèmes, 54 activités de français et 16 découvertes scientifiques, sans génération par IA.
+
+L’espace parent conserve trois paliers manuels : nombres jusqu’à 6 et mots courts ; nombres jusqu’à 10 et mots plus variés ; nombres jusqu’à 20. Les sciences restent guidées à chaque palier. Aucun passage automatique à un niveau supérieur n’est imposé. L’historique des versions précédentes reste conservé.
+
+La manipulation, la présentation et la répétition s’inspirent de principes associés à Montessori ; l’application ne constitue pas une méthode Montessori certifiée. Le tracé au doigt n’est pas sauvegardé : le carnet conserve seulement la réalisation déclarée de l’étape, les reprises et le recours à une nouvelle démonstration, sans évaluation du geste.
 
 ### Parcours précédents
 

@@ -1,4 +1,4 @@
-import { createFoundationPlan } from "../../src/foundations.js";
+import { createJourneyPlan, journeyThemePlan } from "../../src/foundations.js";
 import { answerActivity } from "../lib/activities.js";
 import { test, expect } from "@playwright/test";
 import { missions } from "../../src/data.js";
@@ -35,10 +35,7 @@ test.beforeEach(async ({ page }) => {
       }
     }
     if (req.method() === "POST" && path === "/api/atelier") {
-      const full = createFoundationPlan(
-        dayKey(),
-        progress.foundationLevel || 1,
-      );
+      const full = createJourneyPlan(dayKey(), progress.foundationLevel || 1);
       if (
         !progress.dailyPlans?.some(
           (p) => p.day === full.day && p.round === full.round,
@@ -47,14 +44,7 @@ test.beforeEach(async ({ page }) => {
         progress.dailyPlans = [...(progress.dailyPlans || []), full];
         revision++;
       }
-      plan = {
-        ...full,
-        questionIds: [
-          full.questionIds[
-            ["compter", "lettres", "observer"].indexOf(body.theme)
-          ],
-        ],
-      };
+      plan = journeyThemePlan(full, body.theme);
     }
     if (req.method() === "PATCH" && path === "/api/learning-level") {
       progress.foundationLevel = body.level;
@@ -566,119 +556,122 @@ test("a sharing problem lets a child distribute objects and type a numerical ans
   await expect(dialog.getByRole("status")).toContainText("Tu apprends");
   await expect(dialog.getByLabel("Ta réponse", { exact: true })).toBeDisabled();
 });
-test("a child chooses one short manipulation, corrects it, and repeats without scores", async ({
+test("a six-step math journey saves every step and resumes after a pause", async ({
   page,
 }) => {
-  const { questionById } = await import("../../src/questionBank.js");
+  const { answerFoundation } = await import("../lib/activities.js");
+  const plan = journeyThemePlan(createJourneyPlan(dayKey()), "compter");
+  const qs = dailyMission(plan).questions;
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Qu’as-tu envie d’essayer ?" }),
-  ).toBeVisible();
   await expect(page.locator(".gentle-choice")).toHaveCount(3);
+  await page.screenshot({
+    path: `/tmp/taha-parcours-${test.info().project.name}.png`,
+    fullPage: true,
+  });
+  await page.locator(".gentle-choice").first().click();
+  let dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Étape 1 sur 6")).toBeVisible();
+  await answerFoundation(dialog, qs[0]);
+  await expect(dialog.getByRole("status")).toContainText("enregistré");
+  await dialog
+    .getByRole("button", { name: "Faire une pause", exact: true })
+    .click();
+  await expect(page.locator(".gentle-choice").first()).toContainText("1 / 6");
+  await page.reload();
+  await page.locator(".gentle-choice").first().click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Étape 2 sur 6")).toBeVisible();
+  for (let i = 1; i < 6; i++) {
+    await answerFoundation(dialog, qs[i]);
+    if (i === 2)
+      await page.screenshot({
+        path: `/tmp/taha-probleme-${test.info().project.name}.png`,
+        fullPage: true,
+      });
+    if (i < 5)
+      await dialog
+        .getByRole("button", { name: "Étape suivante", exact: true })
+        .click();
+  }
+  await expect(
+    dialog.getByRole("heading", { name: "Tu as terminé ce parcours !" }),
+  ).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Choisir un autre atelier" })
+    .click();
+  await expect(page.locator(".gentle-choice").first()).toContainText("6 / 6");
   await expect
     .poll(() =>
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     )
     .toBe(true);
-  await page.screenshot({
-    path: `/tmp/taha-ateliers-${test.info().project.name}.png`,
-    fullPage: true,
-  });
-  await expect(page.getByRole("button", { name: /étoiles/ })).toHaveCount(0);
-  await page.locator(".gentle-choice").first().click();
-  const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByRole("heading", { name: "Regarde, je te montre." }),
-  ).toBeVisible();
-  await dialog.getByRole("button", { name: "À moi d’essayer" }).click();
-  await dialog
-    .getByRole("button", { name: "Je regarde si cela correspond" })
-    .click();
-  await expect(dialog.getByRole("status")).toContainText("Il reste des places");
-  await page.screenshot({
-    path: `/tmp/taha-manipulation-${test.info().project.name}.png`,
-    fullPage: true,
-  });
-  const q = questionById.get(createFoundationPlan(dayKey()).questionIds[0]);
-  for (let i = 0; i < q.hands.quantity; i++)
-    await dialog
-      .getByRole("button", { name: "Ajouter une bille", exact: true })
-      .click();
-  await dialog
-    .getByRole("button", { name: "Je regarde si cela correspond" })
-    .click();
-  await expect(dialog.getByRole("status")).toContainText("enregistré");
-  await expect(
-    dialog.getByText("bonnes réponses", { exact: false }),
-  ).toHaveCount(0);
-  await dialog
-    .getByRole("button", { name: "Recommencer", exact: true })
-    .click();
-  await expect(
-    dialog.getByRole("button", { name: "À moi d’essayer" }),
-  ).toBeVisible();
-  await dialog.getByRole("button", { name: "Fermer l’atelier" }).click();
-  await dialog.getByRole("button", { name: "Quitter l’atelier" }).click();
-  await page
-    .getByRole("button", { name: "Espace parent", exact: true })
-    .click();
-  await expect(
-    page.getByText("1 manipulation(s), dont 0 sans nouvel indice"),
-  ).toBeVisible();
 });
-test("parent-selected palier persists, while child letters and observation stay short", async ({
+test("reading journey includes syllables, building, reading and free tracing", async ({
   page,
 }) => {
   const { answerFoundation } = await import("../lib/activities.js");
-  const { questionById } = await import("../../src/questionBank.js");
+  const qs = dailyMission(
+    journeyThemePlan(createJourneyPlan(dayKey()), "lettres"),
+  ).questions;
+  await page.goto("/");
+  await page.locator(".gentle-choice").nth(1).click();
+  const dialog = page.getByRole("dialog");
+  for (let i = 0; i < 6; i++) {
+    await answerFoundation(dialog, qs[i]);
+    if (i < 5)
+      await dialog.getByRole("button", { name: "Étape suivante" }).click();
+  }
+  await expect(
+    dialog.getByText("Tu as terminé ce parcours !", { exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("status")).toContainText("enregistré");
+});
+test("discovery journey teaches before asking and lets a child correct a choice", async ({
+  page,
+}) => {
+  const { answerFoundation } = await import("../lib/activities.js");
+  const qs = dailyMission(
+    journeyThemePlan(createJourneyPlan(dayKey()), "observer"),
+  ).questions;
+  await page.goto("/");
+  await page.locator(".gentle-choice").nth(2).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".short-demo")).toHaveText(qs[0].hands.demo);
+  await dialog.getByRole("button", { name: "Écouter", exact: true }).click();
+  await dialog.getByRole("button", { name: "À moi d’essayer" }).click();
+  const wrong = qs[0].hands.choices.find((c) => c.value !== qs[0].hands.target);
+  await dialog.getByRole("button", { name: wrong.label, exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Je regarde si cela correspond" })
+    .click();
+  await expect(dialog.getByRole("status")).toContainText("essayer encore");
+  await dialog
+    .getByRole("button", { name: qs[0].hands.target, exact: true })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Je regarde si cela correspond" })
+    .click();
+  for (let i = 1; i < 6; i++) {
+    await dialog.getByRole("button", { name: "Étape suivante" }).click();
+    await answerFoundation(dialog, qs[i]);
+  }
+  await expect(
+    dialog.getByRole("heading", { name: "Tu as terminé ce parcours !" }),
+  ).toBeVisible();
+});
+test("parent selects a shared level without automatic promotion", async ({
+  page,
+}) => {
   await page.goto("/");
   await page
     .getByRole("button", { name: "Espace parent", exact: true })
     .click();
   await page.getByRole("button", { name: "Je poursuis", exact: false }).click();
-  await navigate(page, "Mon tableau de bord");
-  await expect(
-    page.getByText("Des petits mots", { exact: true }),
-  ).toBeVisible();
-  const plan = createFoundationPlan(dayKey(), 3);
-  for (const index of [1, 2]) {
-    await page.locator(".gentle-choice").nth(index).click();
-    const dialog = page.getByRole("dialog");
-    await answerFoundation(dialog, questionById.get(plan.questionIds[index]));
-    await expect(
-      dialog.getByRole("heading", { name: "Tu as terminé cet atelier." }),
-    ).toBeVisible();
-    await dialog
-      .getByRole("button", { name: "Choisir un autre atelier" })
-      .click();
-  }
   await page.reload();
-  await expect(
-    page.getByText("Des petits mots", { exact: true }),
-  ).toBeVisible();
-});
-test("letter presentation offers a finger trace and an oral instruction without typing", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.locator(".gentle-choice").nth(1).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.locator(".letter-trace")).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Écouter", exact: true }),
-  ).toBeVisible();
-  await expect(dialog.getByRole("textbox")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "À moi d’essayer" }).click();
-  const letter = createFoundationPlan(dayKey())
-    .questionIds[1].split("-")
-    .at(-1);
-  await dialog
-    .getByRole("button", { name: `Lettre ${letter}`, exact: true })
-    .click();
-  await dialog
-    .getByRole("button", { name: "Je regarde si cela correspond" })
+  await page
+    .getByRole("button", { name: "Espace parent", exact: true })
     .click();
   await expect(
-    dialog.getByRole("heading", { name: "Tu as terminé cet atelier." }),
-  ).toBeVisible();
+    page.getByRole("button", { name: "Je poursuis", exact: false }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
