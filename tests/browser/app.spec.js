@@ -675,3 +675,21 @@ test("parent selects a shared level without automatic promotion", async ({
     page.getByRole("button", { name: "Je poursuis", exact: false }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+
+test("math stories accept a numerical answer and let a child correct a mistake", async ({ page }) => {
+  const plan = journeyThemePlan(createJourneyPlan(dayKey()), "compter");
+  const q = dailyMission(plan).questions[0];
+  await page.goto("/");
+  await page.locator(".gentle-choice").first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "À moi d’essayer", exact: true }).click();
+  const input = dialog.getByLabel("Ma réponse", { exact: true });
+  await input.fill(String(Number(q.hands.target) + 1));
+  await dialog.getByRole("button", { name: "Je regarde si cela correspond", exact: true }).click();
+  await expect(dialog.getByRole("status")).toContainText("Reprends l’histoire");
+  await expect(input).toBeEnabled();
+  await input.fill(q.hands.target);
+  await dialog.getByRole("button", { name: "Je regarde si cela correspond", exact: true }).click();
+  await expect(dialog.getByRole("status")).toContainText("enregistré");
+  await expect(dialog).toContainText(`${q.hands.initial} + ${q.hands.change} = ${q.hands.target}`);
+});

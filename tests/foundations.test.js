@@ -107,10 +107,10 @@ test("CP journeys contain six distinct steps per theme with real word problems a
       const maths = journeyThemePlan(plan, "compter").questionIds.map((id) =>
         foundationQuestions.find((q) => q.id === id),
       );
-      assert.equal(maths.filter((q) => q.hands.operation === "plus").length, 2);
+      assert.equal(maths.filter((q) => q.hands.operation === "plus").length, 3);
       assert.equal(
         maths.filter((q) => q.hands.operation === "moins").length,
-        2,
+        3,
       );
       for (const q of maths.filter((q) => q.hands.kind === "story"))
         assert.equal(
@@ -137,6 +137,8 @@ test("CP journeys contain six distinct steps per theme with real word problems a
           q.hands.choices.filter((c) => c.value === q.hands.target).length,
           1,
         );
+      assert.equal(maths.filter(q => q.hands.kind === "story").length, 6);
+      assert.ok(new Set(maths.map(q => q.hands.symbol)).size >= 3);
       const q = maths[0];
       const a = {
         ...attempt(),

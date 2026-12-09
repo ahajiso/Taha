@@ -253,6 +253,36 @@ for (let level = 1; level <= 3; level++) {
       }
   }
 }
+// Keep published exercises readable; new plans use varied story contexts.
+const storyContexts = [
+  { id: "bus", symbol: "🧒", title: "Le voyage en bus", unit: "enfants",
+    plus: (a, b) => `Dans le bus, il y a ${a} enfants. À l’arrêt, ${b} enfants montent. Combien d’enfants sont dans le bus maintenant ?`,
+    moins: (a, b) => `Dans le bus, il y a ${a} enfants. À l’arrêt, ${b} enfants descendent. Combien d’enfants restent dans le bus ?` },
+  { id: "jardin", symbol: "🌷", title: "Le jardin fleuri", unit: "fleurs",
+    plus: (a, b) => `Taha a planté ${a} fleurs. Il en plante encore ${b}. Combien de fleurs a-t-il plantées en tout ?`,
+    moins: (a, b) => `Il y a ${a} fleurs dans le jardin. Taha en cueille ${b} pour un bouquet. Combien de fleurs restent dans le jardin ?` },
+  { id: "billes", symbol: "🔵", title: "Les billes de Taha", unit: "billes",
+    plus: (a, b) => `Taha a ${a} billes. Un ami lui donne ${b} billes. Combien de billes Taha a-t-il maintenant ?`,
+    moins: (a, b) => `Taha a ${a} billes. Il donne ${b} billes à un ami. Combien de billes lui reste-t-il ?` },
+  { id: "gouter", symbol: "🍪", title: "Le goûter", unit: "biscuits",
+    plus: (a, b) => `Il y a ${a} biscuits sur une assiette et ${b} sur une autre. Combien de biscuits y a-t-il en tout ?`,
+    moins: (a, b) => `Il y a ${a} biscuits sur une assiette. Les enfants en mangent ${b}. Combien de biscuits restent sur l’assiette ?` },
+];
+for (const q of [...foundationQuestions].filter(q => q.hands.kind === "story")) {
+  const h = q.hands;
+  for (const context of storyContexts) {
+    foundationQuestions.push({
+      ...q,
+      id: q.id.replace("base-v4-", "base-v5-") + "-" + context.id,
+      prompt: context[h.operation](h.initial, h.change),
+      hands: { ...h, title: context.title, symbol: context.symbol, unit: context.unit,
+        feedback: `${h.initial} ${h.operation === "plus" ? "+" : "−"} ${h.change} = ${h.target}. Il reste maintenant ${h.target} ${context.unit}.`,
+        demo: "Lis ou écoute l’histoire. Cherche ce que tu connais et ce que tu dois trouver. Tu peux calculer ou utiliser les objets pour t’aider.",
+        offline: `Représente cette histoire avec ${h.initial} objets, puis ajoute ou retire ${h.change} objets. Explique ton calcul à un adulte.`,
+      },
+    });
+  }
+}
 const wordMaterials = [
   ["sac", "🎒"],
   ["bol", "🥣"],
@@ -600,14 +630,14 @@ export function createJourneyPlan(day, level = 1) {
       (_, i) => list[(n * count + offset + i) % list.length].id,
     );
   const newQuestions = foundationQuestions.filter((q) =>
-    q.id.startsWith("base-v4-"),
+    q.id.startsWith("base-v4-") || q.id.startsWith("base-v5-"),
   );
   const math = newQuestions.filter(
     (q) => q.hands.theme === "compter" && q.hands.palier === level,
   );
-  const counting = math.filter((q) => q.hands.kind === "quantity");
-  const plus = math.filter((q) => q.hands.operation === "plus");
-  const minus = math.filter((q) => q.hands.operation === "moins");
+  const stories = math.filter((q) => q.id.startsWith("base-v5-"));
+  const plus = stories.filter((q) => q.hands.operation === "plus");
+  const minus = stories.filter((q) => q.hands.operation === "moins");
   const reading = newQuestions.filter((q) => q.hands.theme === "lettres");
   const words = reading.filter(
     (q) => q.hands.kind === "word" && (level > 1 || q.hands.word.length <= 4),
@@ -623,9 +653,8 @@ export function createJourneyPlan(day, level = 1) {
     day,
     round: 199 + level,
     questionIds: [
-      ...pick(counting, 2),
-      ...pick(plus, 2),
-      ...pick(minus, 2),
+      ...pick(plus, 3),
+      ...pick(minus, 3),
       ...pick(syllables, 2),
       ...pick(words, 2),
       ...pick(read, 1),

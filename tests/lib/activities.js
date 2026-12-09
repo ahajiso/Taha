@@ -46,7 +46,7 @@ export async function answerFoundation(dialog, q) {
     for (let i = 0; i < h.quantity; i++)
       await dialog
         .getByRole("button", {
-          name: h.kind === "story" ? "Ajouter une pomme" : "Ajouter une bille",
+          name: h.kind === "story" ? "Ajouter un objet" : "Ajouter une bille",
           exact: true,
         })
         .click();

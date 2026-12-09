@@ -34,13 +34,13 @@ Dans l’environnement cloud, utiliser `npm ci --cache /workspace/.npm-cache` si
 
 L’accueil propose trois parcours, avec **six étapes chacun**, soit 18 propositions par jour. Chaque parcours vise environ 5 à 10 minutes, selon le rythme de l’enfant, avec des pauses possibles :
 
-- **Je compte** : deux manipulations de quantités, deux petites histoires d’addition et deux de retrait. Les paniers se remplissent et se vident ; les schémas illustrent l’histoire sans remplir la réponse à la place de l’enfant.
+- **Je compte** : trois problèmes d’addition et trois de soustraction dans des histoires de bus, de jardin, de billes ou de goûter. L’enfant saisit une réponse numérique ou manipule des objets ; le calcul expliqué apparaît après validation. Les séances déjà préparées conservent leurs exercices.
 - **Je joue avec les lettres** : deux jeux de syllabes, deux mots à reconstruire, une association entre mot et image, puis un tracé libre d’un mot. Une alternative sur papier permet de poursuivre avec un adulte. Aucun système ne reconnaît ni ne note l’écriture.
 - **J’observe** : six petites découvertes sur les plantes, les états de l’eau, les objets qui flottent ou coulent, les sens, les animaux, les ombres et les saisons. L’explication précède le jeu et une activité réelle est proposée avec un adulte.
 
 Chaque étape propose une présentation, une consigne à écouter si une voix française est disponible, un essai et une explication. L’enfant peut corriger son choix ou revoir le modèle. Le parcours n’affiche pas de note.
 
-**Chaque étape terminée se sauvegarde séparément dans PostgreSQL.** En quittant puis en rouvrant le parcours, y compris sur un autre appareil à jour, l’enfant reprend à la première étape non terminée. Après les six étapes, il peut refaire le parcours. Les propositions restent partagées pendant la journée, changent à la date suivante (heure de Paris), et reviennent pour consolider les apprentissages. Le répertoire est fini : 233 manipulations et variantes de problèmes, 54 activités de français et 16 découvertes scientifiques, sans génération par IA.
+**Chaque étape terminée se sauvegarde séparément dans PostgreSQL.** En quittant puis en rouvrant le parcours, y compris sur un autre appareil à jour, l’enfant reprend à la première étape non terminée. Après les six étapes, il peut refaire le parcours. Les propositions restent partagées pendant la journée, changent à la date suivante (heure de Paris), et reviennent pour consolider les apprentissages. Le répertoire est fini : des manipulations et variantes de problèmes mathématiques, 54 activités de français et 16 découvertes scientifiques, sans génération par IA.
 
 L’espace parent conserve trois paliers manuels : nombres jusqu’à 6 et mots courts ; nombres jusqu’à 10 et mots plus variés ; nombres jusqu’à 20. Les sciences restent guidées à chaque palier. Aucun passage automatique à un niveau supérieur n’est imposé. L’historique des versions précédentes reste conservé.
 

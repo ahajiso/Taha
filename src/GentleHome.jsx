@@ -78,7 +78,7 @@ export function GentleHome({
             <strong>{foundationLabel(theme)}</strong>
             <small>
               {i === 0
-                ? "Compter et résoudre des histoires"
+                ? "Additions, soustractions et problèmes"
                 : i === 1
                   ? "Syllabes, mots et écriture"
                   : "Plantes, eau, animaux et sens"}
@@ -469,6 +469,16 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
                     {material.kind === "story" && (
                       <div className="story-scene">
                         <p>{q.prompt}</p>
+                        <label>
+                          Ma réponse
+                          <input aria-label="Ma réponse" type="number" min="0" max="20" step="1"
+                            value={placed} onChange={(e) => {
+                              const n = Number(e.target.value);
+                              if (Number.isInteger(n) && n >= 0 && n <= 20) {
+                                setPlaced(n); setMessage("");
+                              }
+                            }} />
+                        </label>
                         <div className="story-group">
                           <span>
                             {Array.from(
@@ -511,14 +521,14 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
                             }}
                             aria-label={
                               i < placed
-                                ? `Retirer ${material.kind === "story" ? "la pomme" : "la bille"} ${i + 1}`
+                                ? `Retirer ${material.kind === "story" ? "un objet" : "la bille"} ${i + 1}`
                                 : `Place vide ${i + 1}`
                             }
                             className={`${i < placed ? "filled" : "empty"} ${material.kind !== "story" && i >= material.quantity ? "excess" : ""}`}
                           >
                             {i < placed &&
                               (material.kind === "story" ? (
-                                <span className="basket-object">🍎</span>
+                                <span className="basket-object">{material.symbol}</span>
                               ) : (
                                 <span className="simple-bead" />
                               ))}
@@ -536,12 +546,12 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
                     >
                       <span className="simple-bead" />{" "}
                       {material.kind === "story"
-                        ? "Ajouter une pomme"
+                        ? "Ajouter un objet"
                         : "Ajouter une bille"}
                     </button>
                     <p className="tiny-guide">
                       {material.kind === "story"
-                        ? "Touche une pomme du panier pour la retirer."
+                        ? "Touche un objet pour le retirer. Tu peux aussi saisir ta réponse."
                         : "Touche une bille du plateau pour la retirer."}
                     </p>
                   </>
