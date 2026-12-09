@@ -746,6 +746,13 @@ export function createJourneyPlan(day, level = 1) {
     ],
   };
 }
+// A saved plan from before v6 is replaced by today's fresh plan, so the update shows the
+// new activities straight away. Finished steps stay in the carnet (attempts keep their IDs).
+export const isCurrentJourneyPlan = (plan) =>
+  !!plan && plan.questionIds.some((id) => id.startsWith("base-v6-"));
+export function todayJourneyPlan(saved, generated) {
+  return isCurrentJourneyPlan(saved) ? saved : generated;
+}
 export function journeyThemePlan(plan, theme) {
   return {
     ...plan,

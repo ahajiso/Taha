@@ -18,6 +18,7 @@ import {
 import {
   createJourneyPlan,
   diversifyJourneyPlan,
+  todayJourneyPlan,
   journeyThemePlan,
 } from "./foundations.js";
 function Shape({ shape, color = "#6d9fba" }) {
@@ -42,7 +43,7 @@ export function GentleHome({
   const completed = completedToday(progress.attempts, dayKey());
   const level = progress.foundationLevel || 1;
   const generated = createJourneyPlan(dayKey(), level);
-  const today = diversifyJourneyPlan(progress.dailyPlans?.find(p => p.day === generated.day && p.round === generated.round) || generated, progress.attempts);
+  const today = diversifyJourneyPlan(todayJourneyPlan(progress.dailyPlans?.find(p => p.day === generated.day && p.round === generated.round), generated), progress.attempts);
   const [muted, setMute] = useState(isMuted);
   const counts = Object.fromEntries(
     Object.keys(ISLANDS).map((theme) => [

@@ -243,3 +243,14 @@ test("saved repeated 18+1 stories are repaired while completed answers stay vali
   assert.deepEqual(diversifyJourneyPlan(repaired, [completed]), repaired);
   assert.equal(validateProgress({...emptyProgress(), dailyPlans:[repaired], attempts:[completed]}).attempts.length, 1);
 });
+
+test("a journey saved before the Lumni update is replaced by today's new plan", async () => {
+  const { createJourneyPlan, todayJourneyPlan, isCurrentJourneyPlan } = await import('../src/foundations.js');
+  const fresh = createJourneyPlan('2026-12-09', 1);
+  const old = { ...fresh, questionIds: fresh.questionIds.map((id, i) =>
+    id.startsWith('base-v6-') ? foundationQuestions.filter(q => q.id.startsWith('base-v4-'))[i].id : id) };
+  assert.equal(isCurrentJourneyPlan(old), false);
+  assert.equal(todayJourneyPlan(old, fresh), fresh);
+  assert.equal(todayJourneyPlan(fresh, createJourneyPlan('2026-12-10', 1)), fresh);
+  assert.equal(todayJourneyPlan(undefined, fresh), fresh);
+});

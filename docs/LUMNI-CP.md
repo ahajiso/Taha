@@ -44,7 +44,7 @@ Deux jours sur trois, les notions du palier choisi sont privilégiées ; le troi
 1. Les paliers du parent changent de sens : 1 = nombres jusqu'à 10 et sons ou/on/ch ; 2 = jusqu'à 39 et an/oi ; 3 = jusqu'à 100 et in/eau. Les histoires gardent leurs anciennes limites (6, 10, 20).
 2. Les problèmes passent de 6 à 2 par parcours de maths, pour laisser la place à la numération et au calcul mental.
 3. La voix reste celle du navigateur ; les sons isolés (« oi », « ch ») sont donc dits avec un mot exemple.
-4. Les parcours déjà créés pour aujourd'hui restent tels quels ; les nouveaux contenus apparaissent à partir du prochain jour.
+4. Un parcours du jour créé avant la mise à jour est remplacé par le nouveau dès l’ouverture d’une île ; les étapes déjà faites restent dans le carnet.
 
 ## Pistes suivantes
 
