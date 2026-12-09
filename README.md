@@ -30,6 +30,12 @@ Dans l’environnement cloud, utiliser `npm ci --cache /workspace/.npm-cache` si
 
 `npm run build` compile l’interface. Le déploiement complet utilise les deux cibles `api` et `web` du Dockerfile ainsi que PostgreSQL ; héberger uniquement `dist/` ne suffit plus à enregistrer le carnet.
 
+## Les îles des petits explorateurs (objectifs CP inspirés de Lumni)
+
+L'accueil propose trois îles : **L'île des Nombres**, **L'île des Sons** et **La forêt du Monde**. Chaque étape réussie rapporte une gemme ; 18 gemmes ouvrent le coffre du jour et chaque île terminée ajoute un autocollant à l'album. Une chouette encourage l'enfant, des confettis et de petits sons synthétisés saluent les réussites (bouton pour couper les sons).
+
+Les nouvelles activités (sons complexes, syllabes, dizaines, bataille de nombres, train des nombres, calcul mental, temps, espace, corps, vivant, matière, objets) suivent les rubriques CP de Lumni. La correspondance complète et les hypothèses sont dans [docs/LUMNI-CP.md](docs/LUMNI-CP.md).
+
 ## Des parcours quotidiens en six étapes
 
 L’accueil propose trois parcours, avec **six étapes chacun**, soit 18 propositions par jour. Chaque parcours vise environ 5 à 10 minutes, selon le rythme de l’enfant, avec des pauses possibles :

@@ -47,6 +47,7 @@ import "@fontsource-variable/nunito";
 import "./styles.css";
 import "./activities.css";
 import "./gentle.css";
+import "./fun.css";
 import { GentleHome, GentleSession } from "./GentleHome.jsx";
 import { useProgress } from "./useProgress.js";
 import {
@@ -867,16 +868,16 @@ function App() {
                 </p>
                 <div className="parent-levels">
                   {[
-                    [1, "Départ", "Nombres jusqu’à 6 · syllabes · mots courts"],
+                    [1, "Départ", "Nombres jusqu’à 10 · sons ou, on, ch · syllabes"],
                     [
                       2,
                       "Je prends confiance",
-                      "Nombres jusqu’à 10 · mots et petits problèmes",
+                      "Nombres jusqu’à 39 · dizaines · sons an, oi",
                     ],
                     [
                       3,
                       "Je poursuis",
-                      "Nombres jusqu’à 20 · calculs plus variés",
+                      "Nombres jusqu’à 100 · sons in, eau · calcul mental",
                     ],
                   ].map(([level, label, detail]) => (
                     <button
