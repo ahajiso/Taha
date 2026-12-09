@@ -4,6 +4,7 @@ import { DAILY_ID, dayKey } from "./daily.js";
 import {
   foundationLabel,
   createJourneyPlan,
+  diversifyJourneyPlan,
   journeyThemePlan,
 } from "./foundations.js";
 function Shape({ shape, color = "#6d9fba" }) {
@@ -36,7 +37,8 @@ export function GentleHome({
       .map((a) => a.questionIds[0]),
   );
   const level = progress.foundationLevel || 1;
-  const today = createJourneyPlan(dayKey(), level);
+  const generated = createJourneyPlan(dayKey(), level);
+  const today = diversifyJourneyPlan(progress.dailyPlans?.find(p => p.day === generated.day && p.round === generated.round) || generated, progress.attempts);
   return (
     <main className="gentle-home">
       <header>

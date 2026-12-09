@@ -172,3 +172,38 @@ test("CP journeys contain six distinct steps per theme with real word problems a
     [100, 200],
   );
 });
+
+test("a year of math journeys varies calculations rather than just story skins", async () => {
+  const { createJourneyPlan, journeyThemePlan } = await import('../src/foundations.js');
+  for (const level of [1, 2, 3]) {
+    for (let d = 0; d < 365; d++) {
+      const day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
+      const qs = journeyThemePlan(createJourneyPlan(day, level), 'compter').questionIds
+        .map(id => foundationQuestions.find(q => q.id === id));
+      for (const operation of ['plus', 'moins']) {
+        const hs = qs.filter(q => q.hands.operation === operation).map(q => q.hands);
+        assert.equal(new Set(hs.map(h => operation === 'plus'
+          ? [h.initial, h.change].sort((a,b) => a-b).join(',')
+          : `${h.initial},${h.change}`)).size, 3, `${day}, level ${level}, ${operation}`);
+        assert.ok(new Set(hs.map(h => h.initial)).size >= 2);
+        assert.ok(new Set(hs.map(h => h.change)).size >= 2);
+      }
+    }
+  }
+});
+
+test("saved repeated 18+1 stories are repaired while completed answers stay valid", async () => {
+  const { createJourneyPlan, diversifyJourneyPlan } = await import('../src/foundations.js');
+  const plan = createJourneyPlan('2026-12-09', 3);
+  const repeated = ['bus', 'jardin', 'billes'].map(c => `base-v5-histoire-3-plus-18-1-${c}`);
+  plan.questionIds.splice(0, 3, ...repeated);
+  const completed = { ...attempt(), id: 'completed-story', day: plan.day, round: plan.round,
+    questionIds: [repeated[0]], responses: [JSON.stringify({value:'19', tries:0, helped:false})] };
+  const repaired = diversifyJourneyPlan(plan, [completed]);
+  assert.equal(repaired.questionIds[0], repeated[0]);
+  assert.deepEqual(repaired.questionIds.slice(6), plan.questionIds.slice(6));
+  const hs = repaired.questionIds.slice(0, 3).map(id => foundationQuestions.find(q => q.id === id).hands);
+  assert.equal(new Set(hs.map(h => `${h.initial},${h.change}`)).size, 3);
+  assert.deepEqual(diversifyJourneyPlan(repaired, [completed]), repaired);
+  assert.equal(validateProgress({...emptyProgress(), dailyPlans:[repaired], attempts:[completed]}).attempts.length, 1);
+});

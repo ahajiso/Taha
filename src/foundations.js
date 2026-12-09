@@ -614,6 +614,60 @@ for (const [i, d] of discoveries.entries()) {
     },
   );
 }
+// Select arithmetic first: adjacent entries differ only by story context.
+const calculationKey = (q) => {
+  const { initial, change, operation } = q.hands;
+  return operation === "plus"
+    ? `plus-${Math.min(initial, change)}-${Math.max(initial, change)}`
+    : `moins-${initial}-${change}`;
+};
+function pickCalculations(list, day, count = 3) {
+  const groups = new Map();
+  for (const q of list) {
+    const key = calculationKey(q);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(q);
+  }
+  const calculations = [...groups.values()];
+  const selected = [];
+  for (let i = 0; i < count; i++) {
+    const start = (day + Math.floor(i * calculations.length / count)) % calculations.length;
+    const candidates = Array.from({ length: calculations.length }, (_, j) =>
+      calculations[(start + j) % calculations.length]);
+    const unused = candidates.filter(group => !selected.some(q => calculationKey(q) === calculationKey(group[0])));
+    const group = unused.find(group => selected.every(q =>
+      q.hands.initial !== group[0].hands.initial && q.hands.change !== group[0].hands.change)) || unused[0];
+    selected.push(group[(day + i) % group.length]);
+  }
+  return selected.map(q => q.id);
+}
+
+// Repair repeated calculations in saved plans without removing completed work.
+export function diversifyJourneyPlan(plan, attempts = []) {
+  const questions = new Map(foundationQuestions.map(q => [q.id, q]));
+  const completed = new Set(attempts.filter(a => a.day === plan.day && a.round === plan.round)
+    .flatMap(a => a.questionIds));
+  const level = plan.round - 199;
+  if (![1, 2, 3].includes(level)) return plan;
+  const fresh = createJourneyPlan(plan.day, level);
+  const used = new Set(plan.questionIds.filter(id => completed.has(id))
+    .map(id => questions.get(id)).filter(q => q?.hands.kind === "story").map(calculationKey));
+  const questionIds = plan.questionIds.map(id => {
+    const q = questions.get(id);
+    if (q?.hands.kind !== "story" || completed.has(id)) return id;
+    let chosen = q;
+    if (used.has(calculationKey(q))) {
+      chosen = [...fresh.questionIds.map(id => questions.get(id)), ...foundationQuestions]
+        .find(candidate => candidate?.hands.kind === "story" && candidate.id.startsWith("base-v5-") &&
+          candidate.hands.palier === level && candidate.hands.operation === q.hands.operation &&
+          !used.has(calculationKey(candidate)));
+    }
+    used.add(calculationKey(chosen));
+    return chosen.id;
+  });
+  return { ...plan, questionIds };
+}
+
 export const JOURNEY_SIZE = 6;
 export function createJourneyPlan(day, level = 1) {
   if (
@@ -653,8 +707,8 @@ export function createJourneyPlan(day, level = 1) {
     day,
     round: 199 + level,
     questionIds: [
-      ...pick(plus, 3),
-      ...pick(minus, 3),
+      ...pickCalculations(plus, n),
+      ...pickCalculations(minus, n),
       ...pick(syllables, 2),
       ...pick(words, 2),
       ...pick(read, 1),

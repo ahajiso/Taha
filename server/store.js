@@ -1,5 +1,6 @@
 import {
   createJourneyPlan,
+  diversifyJourneyPlan,
   journeyThemePlan,
   foundationLabel,
 } from "../src/foundations.js";
@@ -197,11 +198,11 @@ export async function createStore() {
       const day = dayKey();
       return change(({ progress }) => {
         const plan = createJourneyPlan(day, progress.foundationLevel || 1);
-        return progress.dailyPlans?.some(
-          (p) => p.day === day && p.round === plan.round,
-        )
-          ? null
-          : { ...progress, dailyPlans: [...(progress.dailyPlans || []), plan] };
+        const existing = progress.dailyPlans?.find(p => p.day === day && p.round === plan.round);
+        if (!existing) return { ...progress, dailyPlans: [...(progress.dailyPlans || []), plan] };
+        const repaired = diversifyJourneyPlan(existing, progress.attempts);
+        if (JSON.stringify(repaired) === JSON.stringify(existing)) return null;
+        return { ...progress, dailyPlans: progress.dailyPlans.map(p => p === existing ? repaired : p) };
       }).then((result) => {
         const full = result.progress.dailyPlans.find(
           (p) =>
