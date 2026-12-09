@@ -50,6 +50,14 @@ export async function answerFoundation(dialog, q) {
           exact: true,
         })
         .click();
+  } else if (h.kind === "tens") {
+    for (let i = 0; i < Math.floor(h.quantity / 10); i++)
+      await dialog.getByRole("button", { name: "➕ Un paquet de dix", exact: true }).click();
+    for (let i = 0; i < h.quantity % 10; i++)
+      await dialog.getByRole("button", { name: "➕ Un cube", exact: true }).click();
+  } else if (h.kind === "clap") {
+    for (let i = 0; i < Number(h.target); i++)
+      await dialog.getByRole("button", { name: "Taper sur le tambour", exact: true }).click();
   } else if (h.kind === "trace") {
     const box = await dialog.locator(".letter-trace").boundingBox();
     const mouse = dialog.page().mouse;

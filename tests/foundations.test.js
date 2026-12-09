@@ -107,11 +107,16 @@ test("CP journeys contain six distinct steps per theme with real word problems a
       const maths = journeyThemePlan(plan, "compter").questionIds.map((id) =>
         foundationQuestions.find((q) => q.id === id),
       );
-      assert.equal(maths.filter((q) => q.hands.operation === "plus").length, 3);
+      assert.equal(maths.filter((q) => q.hands.operation === "plus").length, 1);
       assert.equal(
         maths.filter((q) => q.hands.operation === "moins").length,
-        3,
+        1,
       );
+      // Objectifs CP (Lumni) : dizaines, comparer, suite des nombres, calcul mental.
+      for (const part of ["-dizaines-", "-bataille-", "-train-"])
+        assert.equal(maths.filter((q) => q.id.includes(part)).length, 1, part);
+      assert.equal(maths.filter((q) => /-(double|complement)-/.test(q.id)).length, 1);
+      assert.ok(maths.every((q) => q.hands.palier <= level));
       for (const q of maths.filter((q) => q.hands.kind === "story"))
         assert.equal(
           Number(q.hands.target),
@@ -137,8 +142,10 @@ test("CP journeys contain six distinct steps per theme with real word problems a
           q.hands.choices.filter((c) => c.value === q.hands.target).length,
           1,
         );
-      assert.equal(maths.filter(q => q.hands.kind === "story").length, 6);
-      assert.ok(new Set(maths.map(q => q.hands.symbol)).size >= 3);
+      assert.equal(maths.filter(q => q.hands.kind === "story").length, 2);
+      assert.equal(letters.filter(q => q.id.includes("-son-")).length, 1);
+      assert.equal(letters.filter(q => q.hands.kind === "clap").length, 1);
+      assert.equal(new Set(science.filter(q => q.hands.category).map(q => q.hands.category)).size, 4);
       const q = maths[0];
       const a = {
         ...attempt(),
@@ -176,19 +183,48 @@ test("CP journeys contain six distinct steps per theme with real word problems a
 test("a year of math journeys varies calculations rather than just story skins", async () => {
   const { createJourneyPlan, journeyThemePlan } = await import('../src/foundations.js');
   for (const level of [1, 2, 3]) {
+    const seen = { plus: new Set(), moins: new Set() };
     for (let d = 0; d < 365; d++) {
       const day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
       const qs = journeyThemePlan(createJourneyPlan(day, level), 'compter').questionIds
         .map(id => foundationQuestions.find(q => q.id === id));
       for (const operation of ['plus', 'moins']) {
-        const hs = qs.filter(q => q.hands.operation === operation).map(q => q.hands);
-        assert.equal(new Set(hs.map(h => operation === 'plus'
-          ? [h.initial, h.change].sort((a,b) => a-b).join(',')
-          : `${h.initial},${h.change}`)).size, 3, `${day}, level ${level}, ${operation}`);
-        assert.ok(new Set(hs.map(h => h.initial)).size >= 2);
-        assert.ok(new Set(hs.map(h => h.change)).size >= 2);
+        const [h] = qs.filter(q => q.hands.operation === operation).map(q => q.hands);
+        seen[operation].add(`${h.initial},${h.change}`);
       }
+      // Consecutive days do not repeat the same calculation.
+      const next = new Date(Date.UTC(2026, 0, 2 + d)).toISOString().slice(0, 10);
+      const story = (p) => p.questionIds.slice(0, 2).map(id => foundationQuestions.find(q => q.id === id).hands)
+        .map(h => `${h.operation}${h.initial},${h.change}`).join();
+      assert.notEqual(story(createJourneyPlan(day, level)), story(createJourneyPlan(next, level)), day);
     }
+    for (const operation of ['plus', 'moins']) {
+      const available = new Set(foundationQuestions
+        .filter(q => q.id.startsWith('base-v5-') && q.hands.palier === level && q.hands.operation === operation)
+        .map(q => `${q.hands.initial},${q.hands.change}`));
+      assert.ok(seen[operation].size >= Math.min(8, available.size - 2), `level ${level} ${operation}`);
+    }
+  }
+});
+
+test("Lumni-aligned activities are valid, unique and pronounceable", async () => {
+  const { lumniQuestions, SOUNDS } = await import('../src/lumni.js');
+  assert.equal(new Set(lumniQuestions.map(q => q.id)).size, lumniQuestions.length);
+  for (const q of lumniQuestions) {
+    assert.match(q.id, /^base-v6-[a-z0-9-]+$/);
+    assert.ok(q.hands.demo && q.hands.offline && q.hands.objectif, q.id);
+    if (q.hands.choices) {
+      assert.equal(q.hands.choices.filter(c => c.value === q.hands.target).length, 1, q.id);
+      assert.equal(new Set(q.hands.choices.map(c => c.value)).size, q.hands.choices.length, q.id);
+    }
+    if (q.hands.kind === "tens") assert.equal(String(q.hands.quantity), q.hands.target);
+    if (q.id.includes("-son-")) {
+      const word = q.hands.say;
+      assert.ok(word.includes(q.hands.target), q.id);
+      for (const c of q.hands.choices.filter(c => c.value !== q.hands.target))
+        assert.ok(!word.includes(c.value) && SOUNDS[c.value], `${q.id} ${c.value}`);
+    }
+    if (q.id.includes("-bataille-")) assert.equal(q.hands.target, String(Math.max(...q.hands.choices.map(c => Number(c.value)))));
   }
 });
 
@@ -206,4 +242,15 @@ test("saved repeated 18+1 stories are repaired while completed answers stay vali
   assert.equal(new Set(hs.map(h => `${h.initial},${h.change}`)).size, 3);
   assert.deepEqual(diversifyJourneyPlan(repaired, [completed]), repaired);
   assert.equal(validateProgress({...emptyProgress(), dailyPlans:[repaired], attempts:[completed]}).attempts.length, 1);
+});
+
+test("a journey saved before the Lumni update is replaced by today's new plan", async () => {
+  const { createJourneyPlan, todayJourneyPlan, isCurrentJourneyPlan } = await import('../src/foundations.js');
+  const fresh = createJourneyPlan('2026-12-09', 1);
+  const old = { ...fresh, questionIds: fresh.questionIds.map((id, i) =>
+    id.startsWith('base-v6-') ? foundationQuestions.filter(q => q.id.startsWith('base-v4-'))[i].id : id) };
+  assert.equal(isCurrentJourneyPlan(old), false);
+  assert.equal(todayJourneyPlan(old, fresh), fresh);
+  assert.equal(todayJourneyPlan(fresh, createJourneyPlan('2026-12-10', 1)), fresh);
+  assert.equal(todayJourneyPlan(undefined, fresh), fresh);
 });

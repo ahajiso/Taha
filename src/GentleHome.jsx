@@ -2,9 +2,23 @@ import React, { useState, useEffect, useRef } from "react";
 import { X, Volume2, Check, RotateCcw } from "lucide-react";
 import { DAILY_ID, dayKey } from "./daily.js";
 import {
-  foundationLabel,
+  ISLANDS,
+  Mascot,
+  Confetti,
+  Gems,
+  playSound,
+  say,
+  cheer,
+  retry,
+  isMuted,
+  setMuted,
+  completedToday,
+  earnedStickers,
+} from "./fun.jsx";
+import {
   createJourneyPlan,
   diversifyJourneyPlan,
+  todayJourneyPlan,
   journeyThemePlan,
 } from "./foundations.js";
 function Shape({ shape, color = "#6d9fba" }) {
@@ -26,80 +40,114 @@ export function GentleHome({
   notice,
   children,
 }) {
-  const completed = new Set(
-    progress.attempts
-      .filter(
-        (a) =>
-          a.missionId === DAILY_ID &&
-          a.day === dayKey() &&
-          a.questionIds.length === 1,
-      )
-      .map((a) => a.questionIds[0]),
-  );
+  const completed = completedToday(progress.attempts, dayKey());
   const level = progress.foundationLevel || 1;
   const generated = createJourneyPlan(dayKey(), level);
-  const today = diversifyJourneyPlan(progress.dailyPlans?.find(p => p.day === generated.day && p.round === generated.round) || generated, progress.attempts);
+  const today = diversifyJourneyPlan(todayJourneyPlan(progress.dailyPlans?.find(p => p.day === generated.day && p.round === generated.round), generated), progress.attempts);
+  const [muted, setMute] = useState(isMuted);
+  const counts = Object.fromEntries(
+    Object.keys(ISLANDS).map((theme) => [
+      theme,
+      journeyThemePlan(today, theme).questionIds.filter((id) => completed.has(id)).length,
+    ]),
+  );
+  const gems = Object.values(counts).reduce((a, b) => a + b, 0);
+  const chestOpen = gems >= 18;
+  const stickers = earnedStickers(progress);
+  const hello =
+    gems === 0
+      ? "Choisis une île pour gagner des gemmes !"
+      : chestOpen
+        ? "Le coffre est ouvert ! Tu as exploré les trois îles aujourd’hui."
+        : `Tu as déjà ${gems} gemme${gems > 1 ? "s" : ""}. Encore ${18 - gems} pour ouvrir le coffre !`;
   return (
-    <main className="gentle-home">
+    <main className="gentle-home island-home">
       <header>
         <span className="gentle-brand">🌱 les petits explorateurs</span>
-        <button className="gentle-parent" onClick={onParent}>
-          Espace parent
-        </button>
+        <span className="home-tools">
+          <button
+            className="gentle-parent sound-toggle"
+            aria-pressed={!muted}
+            aria-label={muted ? "Remettre les sons" : "Couper les sons"}
+            onClick={() => {
+              setMuted(!muted);
+              setMute(!muted);
+            }}
+          >
+            {muted ? "🔇" : "🔊"}
+          </button>
+          <button className="gentle-parent" onClick={onParent}>
+            Espace parent
+          </button>
+        </span>
       </header>
       <section className="gentle-welcome">
         <span>Bonjour {progress.name}</span>
-        <h1>Qu’as-tu envie d’essayer ?</h1>
-        <p>Une aventure en six étapes. Tu peux faire une pause.</p>
+        <Mascot message={hello} mood={chestOpen ? "happy" : "calm"} />
+        <h1>Où partons-nous aujourd’hui ?</h1>
       </section>
       <div className="gentle-choices">
-        {["compter", "lettres", "observer"].map((theme, i) => (
+        {Object.entries(ISLANDS).map(([theme, island], i) => (
           <button
             key={theme}
             disabled={busy}
-            onClick={() => onOpen(theme)}
-            className={`gentle-choice choice-${i}`}
+            onClick={() => {
+              playSound("tap");
+              onOpen(theme);
+            }}
+            className={`gentle-choice island-card choice-${i} ${counts[theme] >= 6 ? "island-done" : ""}`}
+            style={{ "--island": island.color }}
           >
-            <div className="choice-material" aria-hidden="true">
-              {i === 0 ? (
-                <span className="choice-beads">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              ) : i === 1 ? (
-                <span className="choice-letter">a</span>
-              ) : (
-                <span className="choice-colors">
-                  <Shape shape="circle" color="#df796f" />
-                  <Shape shape="circle" color="#e7bd60" />
-                  <Shape shape="circle" color="#6e9fc2" />
-                </span>
-              )}
-            </div>
-            <strong>{foundationLabel(theme)}</strong>
+            <span className="island-emoji" aria-hidden="true">
+              {island.emoji}
+            </span>
+            <strong>{island.name}</strong>
             <small>
               {i === 0
-                ? "Additions, soustractions et problèmes"
+                ? "Dizaines, bataille de nombres, calcul et problèmes"
                 : i === 1
-                  ? "Syllabes, mots et écriture"
-                  : "Plantes, eau, animaux et sens"}
+                  ? "Chasse aux sons, syllabes et mots"
+                  : "Temps, corps, animaux, matière et objets"}
             </small>
+            <Gems filled={counts[theme]} gem={island.gem} />
             <span className="journey-card-progress">
-              {
-                journeyThemePlan(today, theme).questionIds.filter((id) =>
-                  completed.has(id),
-                ).length
-              }{" "}
-              / 6 étapes explorées
+              {counts[theme]} / 6 étapes{counts[theme] >= 6 ? " · île explorée ! 🎉" : ""}
             </span>
-            <small>Environ 5 à 10 minutes, à ton rythme</small>
           </button>
         ))}
       </div>
+      <section className="treasure" aria-label="Coffre et album">
+        <div className={`chest ${chestOpen ? "chest-open" : ""}`}>
+          <span aria-hidden="true">{chestOpen ? "🎁" : "🧰"}</span>
+          <div>
+            <strong>Le coffre du jour</strong>
+            <progress max="18" value={gems} />
+            <small>{gems} / 18 gemmes</small>
+          </div>
+        </div>
+        <div className="album">
+          <strong>Mon album</strong>
+          {stickers.length ? (
+            <span className="stickers">
+              {stickers.slice(-12).map((s) => (
+                <i key={`${s.day}-${s.theme}`} title={`${ISLANDS[s.theme].name}, ${s.day}`}>
+                  {s.emoji}
+                </i>
+              ))}
+            </span>
+          ) : (
+            <small>Termine une île pour gagner ton premier autocollant.</small>
+          )}
+          {stickers.length > 0 && (
+            <small>
+              {stickers.length} autocollant{stickers.length > 1 ? "s" : ""}
+            </small>
+          )}
+        </div>
+      </section>
       {busy && (
         <p className="gentle-message" role="status">
-          L’atelier arrive…
+          Le bateau arrive sur l’île…
         </p>
       )}
       {status === "offline" && (
@@ -121,14 +169,9 @@ export function GentleHome({
         </p>
       )}
       <footer>
-        <span>
-          {completed.size
-            ? `${completed.size} étape${completed.size > 1 ? "s" : ""} explorée${completed.size > 1 ? "s" : ""} aujourd’hui`
-            : "Tu peux commencer où tu veux."}
-        </span>
         <p>
           Un adulte peut t’accompagner avec des objets, des lettres et du
-          papier.
+          papier. Chaque étape propose une activité loin de l’écran.
         </p>
       </footer>
       {children}
@@ -180,20 +223,24 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
     [saved, setSaved] = useState(false),
     [durable, setDurable] = useState(true);
   const [confirmClose, setConfirmClose] = useState(false);
-  const speak = () => {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(
-      stage === "show" ? material.demo : q.prompt,
-    );
-    u.lang = "fr-FR";
-    u.rate = 0.8;
-    window.speechSynthesis.speak(u);
-  };
+  // Each new step or stage starts at the top of the dialog (useful on small screens).
+  useEffect(() => {
+    const el = dialog.current;
+    el?.scrollTo?.(0, 0);
+    el?.firstElementChild?.scrollIntoView?.({ block: "nearest" });
+  }, [index, stage]);
+  const speak = () => say(stage === "show" ? material.demo : q.prompt);
+  const [taps, setTaps] = useState(0);
+  const [tens, setTens] = useState(0),
+    [units, setUnits] = useState(0);
   const wordLetters = material.word?.split("").reverse();
   const value = () =>
     ["quantity", "story"].includes(material.kind)
       ? String(placed)
+      : material.kind === "tens"
+        ? String(tens * 10 + units)
+        : material.kind === "clap"
+          ? String(taps)
       : material.kind === "word"
         ? letters.map((i) => wordLetters[i]).join("")
         : material.kind === "sort"
@@ -214,14 +261,24 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
     setTrace([]);
     setPaperTrace(false);
     setTracing(false);
+    setTaps(0);
+    setTens(0);
+    setUnits(0);
     setStage("show");
   };
   const check = async () => {
     if (saving) return;
     if (value() !== material.target) {
+      playSound("oops");
       setTries((n) => Math.min(50, n + 1));
       setMessage(
-        material.kind === "story"
+        retry(tries) + " " + (material.kind === "tens"
+          ? tens * 10 + units < material.quantity
+            ? "Il en manque. Compte tes paquets de dix, puis tes cubes."
+            : "Il y en a trop. Touche un paquet ou un cube pour l’enlever."
+          : material.kind === "clap"
+            ? "Écoute encore le mot et tape doucement à chaque morceau. Tu peux recommencer."
+            : material.kind === "story"
           ? "Reprends l’histoire : compte ce qui arrive ou ce qui reste. Tu peux modifier ton panier."
           : material.kind === "trace"
             ? "Suis les lettres avec ton doigt, ou demande à un adulte de te montrer."
@@ -229,10 +286,11 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
               ? placed < material.quantity
                 ? "Il reste des places. Tu peux ajouter une bille."
                 : "Il y a des billes en trop. Tu peux en retirer."
-              : "Regarde le modèle. Tu peux essayer encore.",
+              : "Regarde le modèle. Tu peux essayer encore."),
       );
       return;
     }
+    playSound(index === mission.questions.length - 1 ? "fanfare" : "success");
     setSaving(true);
     const response = JSON.stringify({ value: value(), tries, helped });
     const attempt = {
@@ -251,10 +309,40 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
     setSaving(false);
     setStage("done");
   };
-  const choose = (v) => {
+  const choose = (v, spoken) => {
     setSelected(v);
     setMessage("");
+    if (spoken) say(spoken);
+    else playSound("tap");
   };
+  const tensModel = (d, u, remove) => (
+    <div className="tens-board">
+      <div className="tens-column">
+        <span>dizaines</span>
+        <div className="tens-items">
+          {Array.from({ length: d }, (_, i) => (
+            <button key={i} className="ten-bar" disabled={!remove}
+              aria-label={`Paquet de dix ${i + 1}`}
+              onClick={() => remove?.("d")}>
+              {Array.from({ length: 10 }, (_, j) => <i key={j} />)}
+            </button>
+          ))}
+        </div>
+        <b>{d}</b>
+      </div>
+      <div className="tens-column">
+        <span>unités</span>
+        <div className="tens-items">
+          {Array.from({ length: u }, (_, i) => (
+            <button key={i} className="unit-cube" disabled={!remove}
+              aria-label={`Cube ${i + 1}`}
+              onClick={() => remove?.("u")} />
+          ))}
+        </div>
+        <b>{u}</b>
+      </div>
+    </div>
+  );
   const model = (
     <div className="simple-model">
       {material.kind === "quantity" ? (
@@ -326,10 +414,25 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
           <span className="word-picture">{material.symbol}</span>
           <span className="letter-model small-word">{material.word}</span>
         </>
+      ) : material.kind === "tens" ? (
+        <>
+          <b className="big-number">{material.quantity}</b>
+          {tensModel(Math.floor(material.quantity / 10), material.quantity % 10)}
+        </>
+      ) : material.kind === "clap" ? (
+        <>
+          <span className="discovery-picture" aria-hidden="true">{material.symbol}</span>
+          <div className="clap-dots" aria-label={`${material.target} syllabes`}>
+            {Array.from({ length: Number(material.target) }, (_, i) => <i key={i}>👏</i>)}
+          </div>
+        </>
       ) : ["match", "story"].includes(material.kind) ? (
-        <span className="discovery-picture" aria-hidden="true">
-          {material.symbol}
-        </span>
+        <>
+          <span className="discovery-picture" aria-hidden="true">
+            {material.symbol}
+          </span>
+          {material.display && <b className="match-display">{material.display}</b>}
+        </>
       ) : material.kind === "shape" ? (
         <Shape shape={material.shape} />
       ) : (
@@ -361,7 +464,7 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
         >
           <X size={22} />
         </button>
-        <span className="gentle-atelier-label">{mission.title}</span>
+        <span className="gentle-atelier-label">{material.title || mission.title}</span>
         <div
           className="journey-position"
           aria-label={`Étape ${index + 1} sur ${mission.questions.length}`}
@@ -390,11 +493,14 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
           </>
         ) : stage === "done" ? (
           <>
-            <div className="done-sprout">🌱</div>
+            <Confetti seed={index + 1} count={index === mission.questions.length - 1 ? 60 : 28} />
+            <Mascot mood="happy" message={index === mission.questions.length - 1
+              ? "Île explorée ! Un nouvel autocollant rejoint ton album !"
+              : cheer(index + tries)} />
             <h2>
               {index === mission.questions.length - 1
                 ? "Tu as terminé ce parcours !"
-                : "Une étape de plus !"}
+                : "Une gemme de plus !"}
             </h2>
             <p>
               {material.feedback ||
@@ -410,6 +516,9 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
             <div className="real-world">
               <strong>Avec un adulte, loin de l’écran</strong>
               <p>{material.offline}</p>
+              {material.objectif && (
+                <small className="objective">Objectif CP : {material.objectif}</small>
+              )}
             </div>
             <div className="gentle-actions">
               {index < mission.questions.length - 1 ? (
@@ -557,6 +666,42 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
                         : "Touche une bille du plateau pour la retirer."}
                     </p>
                   </>
+                ) : material.kind === "tens" ? (
+                  <>
+                    <b className="big-number">{material.quantity}</b>
+                    {tensModel(tens, units, (what) => {
+                      playSound("tap");
+                      setMessage("");
+                      if (what === "d") setTens((n) => Math.max(0, n - 1));
+                      else setUnits((n) => Math.max(0, n - 1));
+                    })}
+                    <div className="tens-actions">
+                      <button className="add-bead" disabled={tens >= 9}
+                        onClick={() => { playSound("tap"); setTens((n) => n + 1); setMessage(""); }}>
+                        ➕ Un paquet de dix
+                      </button>
+                      <button className="add-bead" disabled={units >= 19}
+                        onClick={() => { playSound("tap"); setUnits((n) => n + 1); setMessage(""); }}>
+                        ➕ Un cube
+                      </button>
+                    </div>
+                    <p className="tiny-guide">Touche un paquet ou un cube pour l’enlever.</p>
+                  </>
+                ) : material.kind === "clap" ? (
+                  <>
+                    <span className="discovery-picture" aria-hidden="true">{material.symbol}</span>
+                    <button className="show-again" onClick={() => say(material.say, 0.6)}>
+                      <Volume2 size={18} /> Écouter « {material.say} »
+                    </button>
+                    <button className="drum" aria-label="Taper sur le tambour"
+                      onClick={() => { playSound("drum"); setTaps((n) => Math.min(8, n + 1)); setMessage(""); }}>
+                      🥁
+                    </button>
+                    <div className="clap-dots" aria-label={`${taps} coups`}>
+                      {Array.from({ length: taps }, (_, i) => <i key={i}>●</i>)}
+                    </div>
+                    <button className="trace-clear" onClick={() => setTaps(0)}>Recommencer</button>
+                  </>
                 ) : material.kind === "trace" ? (
                   <>
                     {model}
@@ -577,12 +722,18 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
                     <span className="discovery-picture" aria-hidden="true">
                       {material.symbol}
                     </span>
-                    <div className="material-options match-options">
+                    {material.display && <b className="match-display">{material.display}</b>}
+                    {material.say && (
+                      <button className="show-again" onClick={() => say(material.say, 0.6)}>
+                        <Volume2 size={18} /> Écouter le mot
+                      </button>
+                    )}
+                    <div className={`material-options match-options ${material.choices.some((c) => c.symbol) ? "" : "text-choices"}`}>
                       {material.choices.map((c) => (
                         <button
                           key={c.value}
                           aria-pressed={selected === c.value}
-                          onClick={() => choose(c.value)}
+                          onClick={() => choose(c.value, c.say)}
                         >
                           <span aria-hidden="true">{c.symbol}</span>
                           <strong>{c.label}</strong>

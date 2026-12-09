@@ -1,3 +1,4 @@
+import { lumniQuestions } from "./lumni.js";
 // Small, stable exercises inspired by concrete manipulation, not a Montessori certification.
 export const foundationQuestions = [];
 function add(id, theme, subject, skill, title, prompt, hands) {
@@ -668,7 +669,13 @@ export function diversifyJourneyPlan(plan, attempts = []) {
   return { ...plan, questionIds };
 }
 
+// v6 activities (objectifs CP Lumni) join the bank after every published version.
+foundationQuestions.push(...lumniQuestions);
+
 export const JOURNEY_SIZE = 6;
+// Six steps per theme. Maths: 2 histoires + dizaines + bataille + train + calcul mental.
+// Lettres: son complexe + syllabe + tambour + mot à construire + mot-image + tracé.
+// Monde: 4 thèmes Lumni (catégories différentes) + 2 petites expériences.
 export function createJourneyPlan(day, level = 1) {
   if (
     ![1, 2, 3].includes(level) ||
@@ -683,42 +690,68 @@ export function createJourneyPlan(day, level = 1) {
       { length: count },
       (_, i) => list[(n * count + offset + i) % list.length].id,
     );
-  const newQuestions = foundationQuestions.filter((q) =>
-    q.id.startsWith("base-v4-") || q.id.startsWith("base-v5-"),
+  const v = (prefix) => foundationQuestions.filter((q) => q.id.startsWith(prefix));
+  const older = [...v("base-v4-"), ...v("base-v5-")];
+  const fresh = v("base-v6-");
+  const has = (part) => (q) => q.id.includes(part);
+  const upTo = (q) => q.hands.palier <= level;
+  // Favour the notions of the chosen palier while revisiting earlier ones.
+  const focus = (list) => {
+    const current = list.filter((q) => q.hands.palier === level);
+    return n % 3 === 2 || !current.length ? list.filter(upTo) : current;
+  };
+  const stories = older.filter(
+    (q) => q.hands.kind === "story" && q.id.startsWith("base-v5-") && q.hands.palier === level,
   );
-  const math = newQuestions.filter(
-    (q) => q.hands.theme === "compter" && q.hands.palier === level,
-  );
-  const stories = math.filter((q) => q.id.startsWith("base-v5-"));
   const plus = stories.filter((q) => q.hands.operation === "plus");
   const minus = stories.filter((q) => q.hands.operation === "moins");
-  const reading = newQuestions.filter((q) => q.hands.theme === "lettres");
-  const words = reading.filter(
-    (q) => q.hands.kind === "word" && (level > 1 || q.hands.word.length <= 4),
+  const mental = fresh.filter(has(n % 2 ? "-double-" : "-complement-"));
+  const reading = older.filter((q) => q.hands.theme === "lettres");
+  const short = (q) => level > 1 || (q.hands.word || q.hands.target).length <= 4;
+  const syllables =
+    n % 2
+      ? fresh.filter(has("-syllabe1-")).filter(upTo)
+      : reading.filter(has("syllabe-"));
+  const words = [
+    ...reading.filter((q) => q.hands.kind === "word" && short(q)),
+    ...fresh.filter(has("-fabrique-")).filter(upTo),
+  ];
+  const science = older.filter((q) => q.hands.theme === "observer");
+  const categories = Object.keys(
+    Object.fromEntries(fresh.filter(has("-monde-")).map((q) => [q.hands.category, 1])),
   );
-  const read = reading.filter(
-    (q) => q.id.includes("lire-") && (level > 1 || q.hands.target.length <= 4),
-  );
-  const trace = reading.filter(
-    (q) => q.hands.kind === "trace" && (level > 1 || q.hands.word.length <= 4),
-  );
-  const syllables = reading.filter((q) => q.id.includes("syllabe-"));
+  const world = Array.from({ length: 4 }, (_, i) => {
+    const category = categories[(n + i) % categories.length];
+    const list = fresh.filter((q) => q.hands.category === category);
+    return list[Math.floor(n / categories.length + i) % list.length].id;
+  });
   return {
     day,
     round: 199 + level,
     questionIds: [
-      ...pickCalculations(plus, n),
-      ...pickCalculations(minus, n),
-      ...pick(syllables, 2),
-      ...pick(words, 2),
-      ...pick(read, 1),
-      ...pick(trace, 1),
-      ...pick(
-        newQuestions.filter((q) => q.hands.theme === "observer"),
-        6,
-      ),
+      ...pickCalculations(plus, n * 37, 1),
+      ...pickCalculations(minus, n * 53 + 11, 1),
+      ...pick(fresh.filter(has("-dizaines-")).filter((q) => q.hands.palier === level), 1),
+      ...pick(focus(fresh.filter(has("-bataille-"))), 1),
+      ...pick(focus(fresh.filter(has("-train-"))), 1),
+      ...pick(focus(mental), 1),
+      ...pick(focus(fresh.filter(has("-son-"))), 1),
+      ...pick(syllables, 1),
+      ...pick(focus(fresh.filter(has("-taper-"))), 1),
+      ...pick(words, 1),
+      ...pick(reading.filter((q) => q.id.includes("lire-") && short(q)), 1),
+      ...pick(reading.filter((q) => q.hands.kind === "trace" && short(q)), 1),
+      ...world,
+      ...pick(science, 2),
     ],
   };
+}
+// A saved plan from before v6 is replaced by today's fresh plan, so the update shows the
+// new activities straight away. Finished steps stay in the carnet (attempts keep their IDs).
+export const isCurrentJourneyPlan = (plan) =>
+  !!plan && plan.questionIds.some((id) => id.startsWith("base-v6-"));
+export function todayJourneyPlan(saved, generated) {
+  return isCurrentJourneyPlan(saved) ? saved : generated;
 }
 export function journeyThemePlan(plan, theme) {
   return {

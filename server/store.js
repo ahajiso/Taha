@@ -3,6 +3,7 @@ import {
   diversifyJourneyPlan,
   journeyThemePlan,
   foundationLabel,
+  isCurrentJourneyPlan,
 } from "../src/foundations.js";
 import pg from "pg";
 import { readFileSync } from "node:fs";
@@ -200,6 +201,8 @@ export async function createStore() {
         const plan = createJourneyPlan(day, progress.foundationLevel || 1);
         const existing = progress.dailyPlans?.find(p => p.day === day && p.round === plan.round);
         if (!existing) return { ...progress, dailyPlans: [...(progress.dailyPlans || []), plan] };
+        if (!isCurrentJourneyPlan(existing))
+          return { ...progress, dailyPlans: progress.dailyPlans.map(p => p === existing ? plan : p) };
         const repaired = diversifyJourneyPlan(existing, progress.attempts);
         if (JSON.stringify(repaired) === JSON.stringify(existing)) return null;
         return { ...progress, dailyPlans: progress.dailyPlans.map(p => p === existing ? repaired : p) };
