@@ -1,5 +1,5 @@
 // Le matériel des exercices : briques, disque de couleurs, horloge, monnaie, train.
-import React from "react";
+import React, { useState } from "react";
 import { PAINTS, mixOf } from "./aventures.js";
 
 const BRICK_COLORS = ["#d8463c", "#2f7fd0", "#f2b921", "#3f9d55", "#8a5cc0", "#ef8330"];
@@ -113,5 +113,120 @@ export function TenBars({ count }) {
       ))}
       <span className="ones">{Array.from({ length: count % 10 }, (_, i) => <i key={i} />)}</span>
     </div>
+  );
+}
+
+/* Des objets à toucher pour compter. Ils montrent l'histoire, jamais le résultat. */
+export function Counters({ a, b, operation, scene, symbol }) {
+  const [touched, setTouched] = useState([]);
+  const toggle = (key) => setTouched((old) => (old.includes(key) ? old.filter((k) => k !== key) : [...old, key]));
+  const picture = scene === "autobus" || scene === "cachette" ? "🧒" : scene === "calcul" ? "🧱" : symbol;
+  const group = (count, name, className = "") => (
+    <span className={`counter-group ${className}`}>
+      {Array.from({ length: count }, (_, i) => {
+        const key = `${name}${i}`, order = touched.indexOf(key);
+        const away = operation === "moins" && !["ecart", "manque"].includes(scene);
+        return (
+          <button key={key} className={`counter ${order >= 0 ? (away ? "counter-away" : "counter-on") : ""}`}
+            aria-label={`Objet ${name}${i + 1}`} aria-pressed={order >= 0} onClick={() => toggle(key)}>
+            <span aria-hidden="true">{picture}</span>
+            {order >= 0 && !away && <b>{order + 1}</b>}
+          </button>
+        );
+      })}
+    </span>
+  );
+  if (operation === "partage") {
+    const names = b === 3 ? ["Taha", "Enzo", "Idriss"] : ["Enzo", "Idriss"];
+    const given = touched.length;
+    return (
+      <div className="counters">
+        <span className="counter-group">
+          {Array.from({ length: a - given }, (_, i) => (
+            <button key={i} className="counter" aria-label={`Donner une brique ${i + 1}`} onClick={() => setTouched((old) => [...old, old.length])}>{symbol}</button>
+          ))}
+        </span>
+        <div className="share-row">
+          {names.map((name, i) => (
+            <div key={name}><strong>{name}</strong><span>{symbol.repeat(Math.floor((given + b - 1 - i) / b))}</span></div>
+          ))}
+        </div>
+        {given > 0 && <button className="trace-clear" onClick={() => setTouched([])}>Recommencer le partage</button>}
+        <p className="tiny-guide">Touche une brique pour la donner.</p>
+      </div>
+    );
+  }
+  if (scene === "ecart")
+    return (
+      <div className="counters">
+        <div className="counter-row"><strong>Taha</strong>{group(a, "a", "in-line")}</div>
+        <div className="counter-row"><strong>Enzo</strong>{group(b, "b", "in-line")}</div>
+        <p className="tiny-guide">Compare les deux lignes. Touche pour compter.</p>
+      </div>
+    );
+  if (scene === "manque")
+    return (
+      <div className="counters">
+        <span className="counter-group in-line">
+          {Array.from({ length: a }, (_, i) => {
+            const order = touched.indexOf(i);
+            return i < b ? <span key={i} className="counter">🧱</span> : (
+              <button key={i} className="counter counter-slot" aria-label={`Place vide ${i - b + 1}`} aria-pressed={order >= 0} onClick={() => toggle(i)}>{order >= 0 ? <b>{order + 1}</b> : ""}</button>
+            );
+          })}
+        </span>
+        <p className="tiny-guide">Touche les places vides pour les compter.</p>
+      </div>
+    );
+  return (
+    <div className="counters">
+      {group(a, "a")}
+      {operation === "plus" && b > 0 && <><b className="counter-plus">+</b>{group(b, "b")}</>}
+      <p className="tiny-guide">{operation === "plus" ? "Touche les dessins pour les compter." : b ? `Touche ${b} dessin${b > 1 ? "s" : ""} pour ${b > 1 ? "les" : "l’"} enlever, puis compte ce qui reste.`.replace("l’ enlever", "l’enlever") : ""}</p>
+    </div>
+  );
+}
+export function BeadTray({ count, onChange }) {
+  return (
+    <div className="quantity-tray" aria-label="Ton plateau">
+      {Array.from({ length: 12 }, (_, i) => (
+        <button key={i} className={i < count ? "filled" : "empty"} aria-label={i < count ? `Retirer la bille ${i + 1}` : `Poser une bille ${i + 1}`}
+          onClick={() => onChange(i < count ? count - 1 : count + 1)}>
+          {i < count && <span className="simple-bead" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+export function TensBoard({ tens, units, onChange }) {
+  return (
+    <>
+      <div className="tens-board">
+        <div className="tens-column">
+          <span>dizaines</span>
+          <div className="tens-items">
+            {Array.from({ length: tens }, (_, i) => (
+              <button key={i} className="ten-bar" aria-label={`Enlever la barre ${i + 1}`} onClick={() => onChange(tens - 1, units)}>
+                {Array.from({ length: 10 }, (_, j) => <i key={j} />)}
+              </button>
+            ))}
+          </div>
+          <b>{tens}</b>
+        </div>
+        <div className="tens-column">
+          <span>unités</span>
+          <div className="tens-items">
+            {Array.from({ length: units }, (_, i) => (
+              <button key={i} className="unit-cube" aria-label={`Enlever la brique ${i + 1}`} onClick={() => onChange(tens, units - 1)} />
+            ))}
+          </div>
+          <b>{units}</b>
+        </div>
+      </div>
+      <div className="tens-actions">
+        <button className="add-bead" disabled={tens >= 9} onClick={() => onChange(tens + 1, units)}>➕ Une barre de dix</button>
+        <button className="add-bead" disabled={units >= 9} onClick={() => onChange(tens, units + 1)}>➕ Une brique</button>
+      </div>
+    </>
   );
 }

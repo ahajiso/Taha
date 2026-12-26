@@ -1,5 +1,5 @@
 import { lumniQuestions } from "./lumni.js";
-import { adventureQuestions, adventurePlan } from "./aventures.js";
+import { adventureQuestions, adventurePlan, RETIRED } from "./aventures.js";
 import { parseHandsResponse } from "./responses.js";
 // Small, stable exercises inspired by concrete manipulation, not a Montessori certification.
 export const foundationQuestions = [];
@@ -653,6 +653,12 @@ export function diversifyJourneyPlan(plan, attempts = []) {
     .flatMap(a => a.questionIds));
   const level = plan.round - 199;
   if (![1, 2, 3].includes(level)) return plan;
+  // Une question retirée depuis (trop difficile) laisse sa place, sauf si elle est déjà faite.
+  if (plan.questionIds.some(id => RETIRED.has(id) && !completed.has(id))) {
+    const spare = createJourneyPlan(plan.day, level, attempts).questionIds
+      .filter(id => byId.get(id).hands.theme === "compter" && !plan.questionIds.includes(id));
+    plan = { ...plan, questionIds: plan.questionIds.map(id => RETIRED.has(id) && !completed.has(id) && spare.length ? spare.shift() : id) };
+  }
   const used = new Set(plan.questionIds.filter(id => completed.has(id))
     .map(id => questions.get(id)).filter(q => q?.hands.kind === "story").map(calculationKey));
   const questionIds = plan.questionIds.map(id => {
@@ -680,7 +686,7 @@ export const JOURNEY_SIZE = 6;
 // et fait revenir plus tard celles qui ont demandé plusieurs essais.
 export const journeyBank = [
   ...foundationQuestions.filter((q) => /^base-v4-(decouverte|tracer)-/.test(q.id) || q.id.startsWith("base-v6-monde-")),
-  ...adventureQuestions,
+  ...adventureQuestions.filter((q) => !RETIRED.has(q.id)),
 ];
 export function createJourneyPlan(day, level = 1, attempts = []) {
   if (

@@ -281,7 +281,7 @@ for (const [level, sentence, question, target, b, c] of sentences) {
 const spoken = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt"];
 const pairs = {
   plus: { 1: [[3, 2], [4, 3], [5, 4], [6, 2], [2, 7]], 2: [[7, 5], [8, 6], [9, 4], [6, 6], [10, 5]], 3: [[12, 6], [9, 8], [14, 5], [11, 7], [13, 7]] },
-  moins: { 1: [[5, 2], [7, 3], [8, 4], [9, 6], [10, 3]], 2: [[12, 4], [13, 5], [11, 6], [15, 5], [14, 7]], 3: [[18, 9], [20, 6], [17, 8], [16, 7], [19, 4]] },
+  moins: { 1: [[5, 2], [7, 3], [8, 4], [9, 6], [10, 3]], 2: [[12, 4], [13, 5], [11, 6], [15, 5], [14, 7], [10, 6], [12, 2], [11, 1], [9, 5], [13, 3]], 3: [[18, 9], [20, 6], [17, 8], [16, 7], [19, 4], [18, 3], [16, 5], [15, 4], [20, 2], [12, 3]] },
 };
 const stories = [
   ["plus", "tour", "🧱", (a, b) => `Enzo empile ${a} briques. Idriss en ajoute ${b}. Combien de briques a la tour ?`],
@@ -300,8 +300,8 @@ for (const [operation, id, symbol, tell] of stories)
       make("histoire", `${id}-${a}-${b}`, "compter", "problemes", "Le défi des copains", tell(a, b), level,
         operation === "plus" ? "Problèmes : chercher un tout" : "Problèmes : chercher un reste ou un écart", {
           kind: "number", target: String(result), symbol, operation, sayPrompt: tell(spoken[a], spoken[b]).replace(/^./, (c) => c.toUpperCase()),
-          brickHelp: { a, b, operation },
-          demo: "Raconte l’histoire avec tes mots. Est-ce qu’on en a plus à la fin, ou moins ? Aide-toi des briques.",
+          counters: { a, b, operation, scene: id },
+          demo: "Raconte l’histoire avec tes mots. Est-ce qu’on en a plus à la fin, ou moins ? Touche les dessins pour compter.",
           feedback: `${a} ${operation === "plus" ? "+" : "−"} ${b} = ${result}`,
           offline: `Rejoue l’histoire avec ${Math.max(a, result)} vraies briques.`,
         });
@@ -312,8 +312,9 @@ for (const [each, friends, level] of [[1, 3, 1], [2, 2, 1], [3, 2, 1], [2, 3, 1]
     : `Enzo et Idriss se partagent ${each * friends} briques. Chacun en a autant. Combien en a chacun ?`, level,
     "Problèmes : partager en parts égales", {
       kind: "number", target: String(each), symbol: "🧱", operation: "partage",
+      counters: { a: each * friends, b: friends, operation: "partage", scene: "partage" },
       sayPrompt: `${friends === 3 ? "Taha, Enzo et Idriss" : "Enzo et Idriss"} se partagent ${spoken[each * friends]} briques. Chacun en a autant. Combien en a chacun ?`,
-      demo: "Donne une brique à chacun, puis recommence, jusqu’à ce qu’il n’en reste plus.",
+      demo: "Touche les briques une par une : elles vont chez chaque copain, à tour de rôle.",
       feedback: `${each * friends} briques pour ${friends} copains : ${each} chacun.`,
       offline: "Partage des briques ou des bouchons entre toi et ta famille. En reste-t-il ?",
     });
@@ -323,7 +324,7 @@ const near3 = (n, steps, seed) => {
 };
 // Suites de 1 en 1, de 2 en 2, de 5 en 5, de 10 en 10, à l'endroit et à l'envers.
 for (const [start, step, level] of [[3, 1, 1], [6, 1, 1], [2, 2, 1], [1, 2, 1], [9, -1, 1], [10, -2, 1], [18, 1, 2], [27, 1, 2], [12, 2, 2], [5, 5, 2], [10, 10, 2], [20, -1, 2], [30, -2, 2],
-  [58, 1, 3], [68, 1, 3], [78, 1, 3], [35, 5, 3], [24, 10, 3], [90, -10, 3], [81, -1, 3], [46, 2, 3]]) {
+  [58, 1, 3], [68, 1, 3], [78, 1, 3], [35, 5, 3], [24, 10, 3], [90, -10, 3], [81, -1, 3], [46, 2, 3], [31, 1, 3], [44, 1, 3], [20, 10, 3], [15, 5, 3], [14, 2, 3], [57, 1, 3]]) {
   const seq = [0, 1, 2, 3].map((i) => start + i * step);
   const hole = 1 + (hash(`${start}/${step}`) % 3);
   make("suite", `${start}-${step < 0 ? "moins" : "plus"}-${Math.abs(step)}`, "compter", "nombres", "Le train de briques", "Quel nombre manque dans le train ?", level,
@@ -347,7 +348,7 @@ for (const [coins, level] of [[[2, 1], 1], [[2, 2], 1], [[1, 1, 1], 1], [[5, 1],
   });
 }
 // L'heure : heures entières, puis demies.
-for (const [h, half, level] of [[3, 0, 1], [7, 0, 1], [9, 0, 1], [12, 0, 1], [5, 0, 1], [1, 0, 2], [11, 0, 2], [8, 0, 2], [2, 30, 3], [4, 30, 3], [10, 30, 3], [8, 30, 3], [6, 0, 2]]) {
+for (const [h, half, level] of [[3, 0, 1], [7, 0, 1], [9, 0, 1], [12, 0, 1], [5, 0, 1], [1, 0, 2], [11, 0, 2], [8, 0, 2], [2, 30, 3], [4, 30, 3], [10, 30, 3], [8, 30, 3], [6, 0, 2], [10, 0, 2], [4, 0, 1], [2, 0, 1]]) {
   const label = (x, m = half) => `${((x + 11) % 12) + 1} h${m ? " 30" : ""}`;
   make("heure", `${h}-${half}`, "compter", "nombres", "La grande horloge", "Quelle heure est-il ?", level, "Mesures : lire l’heure", {
     kind: "match", clock: [h, half], target: label(h),
@@ -358,7 +359,7 @@ for (const [h, half, level] of [[3, 0, 1], [7, 0, 1], [9, 0, 1], [12, 0, 1], [5,
   });
 }
 // Combien de briques ? Reconnaître dizaines et unités sans donner le nombre.
-for (const [n, level] of [[6, 1], [8, 1], [10, 1], [11, 1], [13, 2], [16, 2], [19, 2], [22, 2], [25, 2], [31, 2], [34, 3], [42, 3], [45, 3], [53, 3], [67, 3], [71, 3], [76, 3], [84, 3], [90, 3], [95, 3]])
+for (const [n, level] of [[6, 1], [8, 1], [10, 1], [11, 1], [13, 2], [16, 2], [19, 2], [22, 2], [25, 2], [31, 2], [34, 3], [42, 3], [45, 3], [53, 3], [67, 3], [71, 3], [76, 3], [84, 3], [90, 3], [95, 3], [28, 3], [37, 3], [40, 3], [51, 3], [59, 3], [64, 3]])
   make("combien", n, "compter", "nombres", "Les barres de dix briques", "Combien de briques vois-tu ?", level, "Nombres : dizaines et unités", {
     kind: "match", bars: n, target: String(n),
     choices: near3(n, n > 10 && n % 10 && n % 11 ? [(n % 10) * 10 + Math.floor(n / 10) - n, 10, -1, 1] : [1, -1, 2], `c${n}`),
@@ -367,7 +368,7 @@ for (const [n, level] of [[6, 1], [8, 1], [10, 1], [11, 1], [13, 2], [16, 2], [1
     offline: "Fais des tours de dix briques. Combien en as-tu en tout ?",
   });
 // Ranger du plus petit au plus grand.
-for (const [list, level] of [[[5, 2, 8], 1], [[9, 3, 6], 1], [[1, 10, 7], 1], [[4, 9, 0], 1], [[12, 21, 15], 2], [[30, 13, 19], 2], [[27, 17, 37], 2], [[20, 12, 22], 2], [[45, 54, 50], 3], [[67, 76, 70], 3], [[91, 19, 90], 3], [[83, 38, 80], 3], [[69, 96, 79], 3]])
+for (const [list, level] of [[[5, 2, 8], 1], [[9, 3, 6], 1], [[1, 10, 7], 1], [[4, 9, 0], 1], [[12, 21, 15], 2], [[30, 13, 19], 2], [[27, 17, 37], 2], [[20, 12, 22], 2], [[45, 54, 50], 3], [[67, 76, 70], 3], [[91, 19, 90], 3], [[83, 38, 80], 3], [[69, 96, 79], 3], [[24, 42, 30], 3], [[51, 15, 35], 3], [[40, 60, 20], 3], [[33, 39, 36], 3]])
   make("ranger", list.join("-"), "compter", "nombres", "L’escalier des nombres", "Range les briques du plus petit nombre au plus grand.", level, "Nombres : comparer et ranger", {
     kind: "bricks", count: 3, bricks: list.map(String), target: [...list].sort((a, b) => a - b).join("-"),
     demo: "Cherche d’abord le plus petit. Avec deux chiffres, regarde les dizaines en premier.",
@@ -376,16 +377,54 @@ for (const [list, level] of [[[5, 2, 8], 1], [[9, 3, 6], 1], [[1, 10, 7], 1], [[
   });
 // Calcul rapide.
 for (const [a, op, b, level] of [[4, "+", 4, 1], [3, "+", 7, 1], [6, "+", 3, 1], [8, "−", 3, 1], [10, "−", 4, 1], [5, "+", 5, 1], [9, "−", 9, 1], [6, "+", 0, 1], [7, "+", 7, 2], [9, "+", 5, 2], [12, "−", 2, 2], [10, "+", 8, 2], [15, "−", 6, 2], [8, "+", 7, 2],
-  [20, "+", 30, 3], [9, "+", 9, 3], [35, "+", 4, 3], [40, "−", 10, 3], [28, "−", 5, 3], [16, "+", 10, 3], [50, "+", 7, 3]]) {
+  [20, "+", 30, 3], [9, "+", 9, 3], [35, "+", 4, 3], [40, "−", 10, 3], [28, "−", 5, 3], [16, "+", 10, 3], [50, "+", 7, 3], [10, "+", 3, 2], [2, "+", 8, 2], [11, "−", 1, 2], [6, "+", 6, 2], [9, "+", 1, 2], [20, "+", 5, 3], [10, "+", 10, 3], [12, "+", 3, 3], [18, "−", 2, 3], [15, "+", 1, 3]]) {
   const r = op === "+" ? a + b : a - b;
   make("calcul", `${a}-${op === "+" ? "plus" : "moins"}-${b}`, "compter", "calcul", "Le calcul éclair", "Calcule dans ta tête.", level, "Calcul mental", {
     kind: "number", display: `${a} ${op} ${b} = ?`, target: String(r),
-    ...(a <= 20 && b <= 20 ? { brickHelp: { a, b, operation: op === "+" ? "plus" : "moins" } } : {}),
+    ...(a <= 20 && b <= 20 ? { counters: { a, b, operation: op === "+" ? "plus" : "moins", scene: "calcul" } } : {}),
     demo: op === "+" ? "Pars du plus grand nombre, puis avance." : "Pars du premier nombre, puis recule.",
     feedback: `${a} ${op} ${b} = ${r}`,
     offline: "Demande un calcul à un adulte, puis invente-lui-en un !",
   });
 }
+
+// Manipuler : poser des billes, puis construire un nombre avec des barres de dix.
+const tensWords = ["", "", "vingt", "trente", "quarante", "cinquante", "soixante"];
+const numberWord = (n) => (n <= 20 ? spoken[n] : `${tensWords[Math.floor(n / 10)]}${n % 10 ? (n % 10 === 1 ? " et un" : ` ${spoken[n % 10]}`) : ""}`);
+for (const [n, level] of [[3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1]])
+  make("poser", n, "compter", "nombres", "Le plateau de billes", `Pose ${n} billes sur le plateau.`, level, "Nombres : construire une quantité", {
+    kind: "beads", target: String(n), sayPrompt: `Pose ${spoken[n]} billes sur le plateau.`,
+    demo: "Touche une place pour poser une bille. Compte à voix haute à chaque fois.",
+    feedback: `Il y a ${n} billes.`, offline: `Pose ${n} bouchons sur la table, puis fais deux petits groupes.`,
+  });
+for (const [n, level] of [[11, 2], [12, 2], [14, 2], [17, 2], [18, 2], [20, 2], [23, 2], [26, 2], [30, 2], [35, 2], [21, 3], [29, 3], [32, 3], [38, 3], [41, 3], [46, 3], [50, 3], [54, 3], [60, 3], [63, 3]])
+  make("poser", n, "compter", "nombres", "Les paquets de dix", `Construis le nombre ${n}.`, level, "Nombres : dizaines et unités", {
+    kind: "tens", target: String(n), sayPrompt: `Construis le nombre ${numberWord(n)}, avec des barres de dix et des briques.`,
+    demo: "Une barre, c’est dix briques. Pose d’abord les barres, puis ajoute les briques seules.",
+    feedback: `${n}, c’est ${Math.floor(n / 10)} dizaine${n >= 20 ? "s" : ""} et ${n % 10} unité${n % 10 > 1 ? "s" : ""}.`,
+    offline: `Fais des paquets de dix crayons, puis montre ${n}.`,
+  });
+
+// Trop difficile au milieu du CP : ces questions restent lisibles dans le carnet,
+// mais ne sont plus proposées.
+const tooHard = ({ id, hands: h }) => {
+  const [, kind, rest] = id.match(/^base-v7-([a-z]+)-(.*)$/);
+  const n = (rest.match(/\d+/g) || []).map(Number);
+  if (kind === "histoire") {
+    if (rest.startsWith("avant")) return true; // chercher l'état de départ
+    if (/^(ecart|manque)/.test(rest)) return n[0] > 10 || h.palier === 1; // comparer, compléter
+    return h.operation === "moins" && n[1] > n[0] % 10 && n[0] > 12; // retraits qui passent la dizaine
+  }
+  if (kind === "partage") return n[0] * n[1] > 10;
+  if (kind === "suite") return n[0] >= 60 || (rest.includes("moins") && !rest.endsWith("-1")) || ["24-plus-10", "46-plus-2"].includes(rest);
+  if (kind === "monnaie") return h.coins.length > 2 && Number(h.target) > 8;
+  if (kind === "heure") return n[1] > 0;
+  if (kind === "combien") return n[0] >= 70;
+  if (kind === "ranger") return Math.max(...n) >= 70;
+  if (kind === "calcul") return ["9-plus-5", "15-moins-6", "8-plus-7", "35-plus-4", "40-moins-10", "28-moins-5"].includes(rest);
+  return false;
+};
+export const RETIRED = new Set(adventureQuestions.filter((q) => q.hands.theme === "compter" && tooHard(q)).map((q) => q.id));
 
 /* ---------- Questionner le monde ---------- */
 // [id, catégorie, image, indice, question, [bonne réponse, icône], [autre], [autre], explication, activité]
@@ -497,7 +536,7 @@ for (const [a, b, result, level] of MIXES) {
 export const THEMES = ["compter", "lettres", "observer", "couleurs"];
 // Chaque ligne est une étape : les formats possibles, choisis à tour de rôle.
 const STEPS = {
-  compter: [["histoire"], ["combien", "ranger"], ["suite"], ["histoire-moins", "histoire-moins", "partage"], ["heure", "monnaie"], ["calcul"]],
+  compter: [["histoire"], ["poser", "combien", "ranger"], ["suite"], ["histoire-moins", "histoire-moins", "partage"], ["heure", "monnaie"], ["calcul"]],
   lettres: [["ecoute"], ["briques"], ["oreille", "jumeaux", "tambour"], ["manque", "son"], ["lire"], ["phrase", "phrase", "tracer"]],
   observer: [["monde"], ["monde"], ["monde"], ["monde"], ["monde"], ["monde"]],
   couleurs: [["disque"], ["recette"], ["pot"], ["nom"], ["recherche"], ["disque", "recette", "pot"]],

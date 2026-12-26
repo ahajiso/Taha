@@ -4,7 +4,7 @@ import { DAILY_ID } from "./daily.js";
 import { Buddy, Confetti, playSound, cheer, retry, isMuted } from "./fun.jsx";
 import { say, hush, ISLAND_DONE, syllable } from "./voix.js";
 import { PAINTS, mixOf, some } from "./aventures.js";
-import { Brick, Bricks, Clock, Coins, ColoredWord, Disc, Sentence, SPIN_TIME, TenBars, Train } from "./materiel.jsx";
+import { BeadTray, Brick, Bricks, Clock, Counters, Coins, ColoredWord, Disc, Sentence, SPIN_TIME, TenBars, TensBoard, Train } from "./materiel.jsx";
 
 const readQuestion = (q) => [q.hands.sayPrompt || q.prompt, q.hands.say, q.hands.sayMore];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -144,6 +144,8 @@ function Step({ q, saving, onSuccess }) {
   const [placed, setPlaced] = useState([]);
   const [digits, setDigits] = useState("");
   const [taps, setTaps] = useState(0);
+  const [beads, setBeads] = useState(0);
+  const [blocks, setBlocks] = useState([0, 0]);
   const [pots, setPots] = useState([]);
   const [traced, setTraced] = useState(false);
   const [disc, setDisc] = useState({ turns: 0, colors: null });
@@ -172,12 +174,14 @@ function Step({ q, saving, onSuccess }) {
   const value =
     h.kind === "bricks" ? placed.map((i) => h.bricks[i]).join("-")
       : h.kind === "number" ? digits.replace(/^0+(?=\d)/, "")
+        : h.kind === "beads" ? String(beads)
+        : h.kind === "tens" ? String(blocks[0] * 10 + blocks[1])
         : h.kind === "clap" ? String(taps)
           : h.kind === "paint" ? [...pots].sort().join("+")
             : h.kind === "trace" ? (traced ? h.target : "")
               : selected || "";
   const complete =
-    h.kind === "bricks" ? placed.length === h.count : h.kind === "paint" ? pots.length === 2 : h.kind === "clap" ? taps > 0 : value !== "";
+    h.kind === "bricks" ? placed.length === h.count : h.kind === "paint" ? pots.length === 2 : h.kind === "clap" ? taps > 0 : ["beads", "tens"].includes(h.kind) ? value !== "0" : value !== "";
   const correct = h.kind === "paint" ? mixOf(...pots) === h.result : value === h.target;
 
   const spin = async (colors) => {
@@ -222,7 +226,7 @@ function Step({ q, saving, onSuccess }) {
       </button>
 
       <div className="question-support">
-        {h.symbol && h.kind !== "trace" && <span className="discovery-picture" aria-hidden="true">{h.symbol}</span>}
+        {h.symbol && !h.counters && h.kind !== "trace" && <span className="discovery-picture" aria-hidden="true">{h.symbol}</span>}
         {h.speaker && (
           <button className="big-speaker" aria-label="Écouter la syllabe" onClick={() => say([h.say, h.sayMore])}><Volume2 size={54} /></button>
         )}
@@ -237,6 +241,7 @@ function Step({ q, saving, onSuccess }) {
         {h.pieces && <Bricks parts={h.pieces.map((p) => (p === "?" && selected ? selected : p))} hole={h.pieces.indexOf("?")} />}
         {h.train && <Train values={h.train} />}
         {h.clock && <Clock hour={h.clock[0]} minutes={h.clock[1]} />}
+        {h.counters && <Counters {...h.counters} symbol={h.symbol} />}
         {h.coins && <Coins values={h.coins} />}
         {h.bars !== undefined && <TenBars count={h.bars} />}
         {(h.mix || h.kind === "paint") && (
@@ -306,7 +311,6 @@ function Step({ q, saving, onSuccess }) {
           )}
           {h.kind === "number" && (
             <>
-              {(help || tries > 0) && h.brickHelp && <BrickHelp {...h.brickHelp} />}
               <output aria-live="off" className="number-answer" aria-label="Ma réponse">{digits || "?"}</output>
               <div className="number-pad">
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => (
@@ -318,6 +322,8 @@ function Step({ q, saving, onSuccess }) {
               {reveal && <p className="tiny-guide">Regarde : {h.feedback}</p>}
             </>
           )}
+          {h.kind === "beads" && <BeadTray count={beads} onChange={(n) => { touch(); setBeads(n); }} />}
+          {h.kind === "tens" && <TensBoard tens={blocks[0]} units={blocks[1]} onChange={(...next) => { touch(); setBlocks(next); }} />}
           {h.kind === "clap" && (
             <>
               <button className="drum" aria-label="Taper sur le tambour"
@@ -360,27 +366,17 @@ function Step({ q, saving, onSuccess }) {
   );
 }
 
-function wrongHint(h, { pots, selected }) {
+function wrongHint(h, { pots, selected, value }) {
   if (h.kind === "paint" || h.format === "pot") {
     const made = mixOf(...(h.kind === "paint" ? pots : [h.mix[0], selected]));
     return made ? `Ton mélange donne ${some(made)}.` : "Joli mélange, mais ce n’est pas la couleur cherchée.";
   }
   if (h.format === "disque") return "Regarde le disque : quelle couleur vois-tu maintenant ?";
   if (h.kind === "clap") return "Écoute encore le mot, puis tape doucement.";
+  if (["beads", "tens"].includes(h.kind)) return Number(value) < Number(h.target) ? "Il en manque." : "Il y en a trop.";
   if (h.kind === "number") return "Aide-toi des dessins, ou demande un indice.";
   if (h.kind === "bricks") return h.format === "ranger" ? "Cherche d’abord le plus petit." : "Écoute encore le premier morceau du mot.";
   return h.say ? "Écoute encore." : "Regarde bien toutes les réponses.";
-}
-
-function BrickHelp({ a, b, operation }) {
-  return (
-    <div className="brick-help" aria-hidden="true">
-      {Array.from({ length: a }, (_, i) => (
-        <i key={i} className={operation === "moins" && i >= a - b ? "gone" : ""} />
-      ))}
-      {operation === "plus" && Array.from({ length: b }, (_, i) => <i key={`b${i}`} className="second" />)}
-    </div>
-  );
 }
 
 function TraceArea({ word, onTraced }) {

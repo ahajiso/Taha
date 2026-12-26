@@ -234,3 +234,25 @@ test("a journey saved before this update is replaced by today's new plan", async
   assert.equal(todayJourneyPlan(fresh, createJourneyPlan('2026-12-10', 1)), fresh);
   assert.equal(todayJourneyPlan(undefined, fresh), fresh);
 });
+
+test("math stays at CP level, and retired questions leave today's plan but not the carnet", async () => {
+  const { journeyBank, createJourneyPlan, diversifyJourneyPlan } = await import("../src/foundations.js");
+  const { RETIRED } = await import("../src/aventures.js");
+  const maths = journeyBank.filter((q) => q.hands.theme === "compter");
+  for (const q of maths) {
+    const h = q.hands;
+    if (["combien", "poser", "ranger", "suite", "calcul", "monnaie"].includes(h.format))
+      for (const n of `${h.target} ${(h.train || []).join(" ")}`.match(/\d+/g)) assert.ok(Number(n) < 70, q.id);
+    if (["histoire", "partage"].includes(h.format)) assert.ok(h.counters && h.counters.a <= 20 && Number(h.target) <= 20, q.id);
+  }
+  const plan = createJourneyPlan("2026-12-26", 3);
+  const [first, second] = RETIRED;
+  plan.questionIds.splice(0, 2, first, second);
+  const kept = { ...attempt(), id: "kept", day: plan.day, round: plan.round, questionIds: [first],
+    responses: [JSON.stringify({ value: byId(first).hands.target, tries: 0, helped: false })] };
+  const repaired = diversifyJourneyPlan(plan, [kept]);
+  assert.equal(repaired.questionIds[0], first);
+  assert.ok(!repaired.questionIds.slice(1).some((id) => RETIRED.has(id)));
+  assert.equal(new Set(repaired.questionIds).size, 24);
+  assert.equal(validateProgress({ ...emptyProgress(), dailyPlans: [repaired], attempts: [kept] }).attempts.length, 1);
+});
