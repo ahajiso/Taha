@@ -331,3 +331,10 @@
   .in-line .counter-slot b { position: static; min-width: 0; background: none; color: #3f9d55; }
   .counter-row .in-line { flex-wrap: nowrap; }
 }
+
+/* ---------- Installation sur téléphone ---------- */
+.install-panel { display: flex; align-items: flex-start; gap: 20px; }
+.install-panel img { border-radius: 15px; flex: none; }
+.install-panel h2 { margin-top: 0; }
+.install-panel ol { padding-left: 20px; margin: 12px 0; font-size: 14px; line-height: 1.7; }
+.install-panel .button { margin: 6px 0 12px; }

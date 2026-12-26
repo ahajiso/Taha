@@ -10,6 +10,17 @@
 		reverse_proxy taha-api:3000
 	}
 
+	# The browser and the phone fetch these without the password, to show the app
+	# name and icon on the home screen. They contain no user data either.
+	@installation path /manifest.webmanifest /icons/*
+	handle @installation {
+		root * /srv
+		header X-Content-Type-Options "nosniff"
+		header Cache-Control "no-cache"
+		header /manifest.webmanifest Content-Type "application/manifest+json"
+		file_server
+	}
+
 	handle {
 		# Missing credentials cause startup to fail, rather than opening access.
 		basic_auth {
@@ -26,7 +37,7 @@
 			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 			-Server
 		}
-		@document path / /index.html
+		@document path / /index.html /sw.js
 		header @document Cache-Control "no-cache"
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"

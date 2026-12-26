@@ -23,6 +23,17 @@ Ne pas supprimer le volume PostgreSQL et ne pas modifier les fichiers de `deploy
 
 Recharger ensuite le site sur chaque appareil pour utiliser la nouvelle interface. Les appareils doivent être connectés au même réseau Tailscale. La route Serve existante vers `http://127.0.0.1:8787` est conservée.
 
+## Installer l’appli sur un téléphone ou une tablette
+
+Tailscale doit être actif sur l’appareil, et le site ouvert avec son adresse HTTPS habituelle. L’espace parent affiche les étapes adaptées à l’appareil :
+
+- **iPhone et iPad** : dans Safari, bouton Partager (parfois dans le menu « ••• »), puis « Sur l’écran d’accueil » et « Ajouter ».
+- **Android** : dans Chrome, bouton « Installer l’appli » de l’espace parent, ou menu « ⋮ » puis « Ajouter à l’écran d’accueil ».
+
+L’appli installée garde l’interface et les voix (environ 13 Mo) sur l’appareil. Si le Mac ne répond pas, elle s’ouvre quand même ; un parcours déjà préparé dans la journée reste jouable et ses étapes sont envoyées au retour de la connexion. Les nouvelles versions s’installent toutes seules, quand l’appli est quittée et qu’aucune activité n’est en cours. Le mot de passe du site peut être redemandé après une fermeture complète.
+
+Le nom et l’icône de l’appli (`/manifest.webmanifest` et `/icons/`) sont lisibles sans mot de passe, car le téléphone les demande sans l’envoyer. Le reste du site demande toujours le mot de passe.
+
 ## Première installation depuis GitHub
 
 ```sh

@@ -165,6 +165,12 @@ try {
     401,
   );
   assert.equal((await fetch(`${base}/healthz`)).status, 200);
+  // Seuls le nom et l'icône de l'appli sont lisibles sans mot de passe.
+  response = await fetch(`${base}/manifest.webmanifest`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /manifest\+json/);
+  assert.equal((await fetch(`${base}/icons/icone-192.png`)).status, 200);
+  assert.equal((await fetch(`${base}/sw.js`)).status, 401);
   response = await fetch(base, { headers: { Authorization: auth } });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-cache");

@@ -125,6 +125,8 @@ Les tests utilisent `/usr/bin/chromium` lorsqu’il est disponible. Ailleurs, in
 - `src/aventures.js` : questions actuelles (syllabes, lecture, maths, monde, couleurs) et choix du parcours du jour.
 - `src/GentleSession.jsx`, `src/materiel.jsx` et `src/ColorLab.jsx` : exercices, briques, disque des couleurs.
 - `src/voix.js` et `public/voix/` : voix enregistrées.
+- `src/installation.jsx` et `src/sw.js` : installation sur téléphone, copie hors ligne et mises à jour.
+- `public/icons/` : icônes, redessinées par `node scripts/icones.mjs` à partir du SVG.
 - `src/progress.js` : validation des sauvegardes et calcul des récompenses.
 - `src/useProgress.js` : carnet partagé, copie locale, sessions en attente et synchronisation.
 - `src/main.jsx` et `src/styles.css` : interface et exercices.

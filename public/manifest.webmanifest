@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Les petits explorateurs",
+  "short_name": "Explorateurs",
+  "description": "Des petites missions pour apprendre et s’amuser au CP.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4fbff",
+  "theme_color": "#f4fbff",
+  "categories": ["education", "kids"],
+  "icons": [
+    { "src": "/icons/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
