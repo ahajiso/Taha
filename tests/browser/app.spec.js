@@ -647,3 +647,32 @@ test("parent selects a shared level without automatic promotion", async ({
     page.getByRole("button", { name: "Je poursuis", exact: false }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+
+test("math stories come with objects to touch, for every kind of visual", async ({ page }) => {
+  await muteVoice(page);
+  const ids = ["histoire-autobus-4-3", "histoire-ballons-7-3", "histoire-ecart-9-5", "histoire-manque-10-6", "partage-3-3", "poser-7", "poser-23"].map((id) => `base-v7-${id}`);
+  const plan = { day: dayKey(), round: 200, questionIds: ids };
+  await page.route("**/api/atelier", (route) =>
+    route.fulfill({ json: { plan, revision: 1, progress: { version: 1, name: "Taha", attempts: [] } } }));
+  await page.goto("/");
+  await openIsland(page, "compter");
+  const dialog = page.getByRole("dialog");
+  for (const [i, q] of dailyMission(plan).questions.entries()) {
+    const objects = dialog.locator("button.counter");
+    if (q.hands.counters) {
+      await expect(objects.first()).toBeVisible();
+      const before = await objects.count();
+      expect(before).toBeGreaterThan(0);
+      await objects.first().click();
+      if (q.hands.operation === "partage") await expect(objects).toHaveCount(before - 1);
+      else await expect(objects.first()).toHaveAttribute("aria-pressed", "true");
+    }
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // La fenêtre reste entière à l’écran, quelle que soit la position de la page.
+    expect((await dialog.boundingBox()).y).toBeGreaterThanOrEqual(0);
+    await page.screenshot({ path: `test-results/visuel-${i}-${test.info().project.name}.png` });
+    await giveAnswer(dialog, q);
+    await expect(dialog.locator(".gentle-save")).toBeVisible();
+    if (i < ids.length - 1) await dialog.getByRole("button", { name: "Étape suivante" }).click();
+  }
+});

@@ -879,7 +879,7 @@ function App() {
                     [
                       3,
                       "Je poursuis",
-                      "Nombres jusqu’à 100 · sons oi, in, gn et mots longs",
+                      "Nombres jusqu’à 69 · sons oi, in, gn et mots longs",
                     ],
                   ].map(([level, label, detail]) => (
                     <button

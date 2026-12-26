@@ -11,7 +11,14 @@ export async function giveAnswer(dialog, q, answer = q.hands.target) {
     for (const text of answer.split("-"))
       await dialog.locator(".brick-box").getByRole("button", { name: text, exact: true }).and(dialog.locator("button:enabled")).first().click();
   } else if (h.kind === "number") for (const d of answer) await button(`Chiffre ${d}`).click();
-  else if (h.kind === "clap") for (let i = 0; i < Number(answer); i++) await button("Taper sur le tambour").click();
+  else if (h.kind === "beads") {
+    while (await dialog.locator(".quantity-tray .filled").count()) await dialog.locator(".quantity-tray .filled").first().click();
+    for (let i = 0; i < Number(answer); i++) await dialog.locator(".quantity-tray .empty").first().click();
+  } else if (h.kind === "tens") {
+    while (await dialog.locator(".ten-bar, .unit-cube").count()) await dialog.locator(".ten-bar, .unit-cube").first().click();
+    for (let i = 0; i < Math.floor(answer / 10); i++) await button("➕ Une barre de dix").click();
+    for (let i = 0; i < answer % 10; i++) await button("➕ Une brique").click();
+  } else if (h.kind === "clap") for (let i = 0; i < Number(answer); i++) await button("Taper sur le tambour").click();
   else if (h.kind === "paint") for (const name of answer.split("+")) await button(`Peinture ${name}`).click();
   else if (h.kind === "trace") await button("J’ai essayé sur papier").click();
   else throw new Error(`Activité inconnue : ${h.kind}`);
