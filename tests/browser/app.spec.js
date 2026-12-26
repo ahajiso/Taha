@@ -1,5 +1,7 @@
 import { createJourneyPlan, journeyThemePlan } from "../../src/foundations.js";
 import { answerActivity } from "../lib/activities.js";
+import { giveAnswer, muteVoice, wrongAnswer } from "../lib/foundation.js";
+import { voiceFile } from "../../src/voix.js";
 import { test, expect } from "@playwright/test";
 import { missions } from "../../src/data.js";
 import { createDailyPlan, dayKey, dailyMission } from "../../src/daily.js";
@@ -35,7 +37,7 @@ test.beforeEach(async ({ page }) => {
       }
     }
     if (req.method() === "POST" && path === "/api/atelier") {
-      const full = createJourneyPlan(dayKey(), progress.foundationLevel || 1);
+      const full = createJourneyPlan(dayKey(), progress.foundationLevel || 1, progress.attempts);
       if (
         !progress.dailyPlans?.some(
           (p) => p.day === full.day && p.round === full.round,
@@ -556,108 +558,78 @@ test("a sharing problem lets a child distribute objects and type a numerical ans
   await expect(dialog.getByRole("status")).toContainText("Tu apprends");
   await expect(dialog.getByLabel("Ta réponse", { exact: true })).toBeDisabled();
 });
-test("a six-step math journey saves every step and resumes after a pause", async ({
-  page,
-}) => {
-  const { answerFoundation } = await import("../lib/activities.js");
-  const plan = journeyThemePlan(createJourneyPlan(dayKey()), "compter");
-  const qs = dailyMission(plan).questions;
-  await page.goto("/");
-  await expect(page.locator(".gentle-choice")).toHaveCount(3);
-  await page.screenshot({
-    path: `/tmp/taha-parcours-${test.info().project.name}.png`,
-    fullPage: true,
+const islandQuestions = (theme) =>
+  dailyMission(journeyThemePlan(createJourneyPlan(dayKey()), theme)).questions;
+const openIsland = (page, theme) =>
+  page.locator(".gentle-choice").nth(["compter", "lettres", "observer", "couleurs"].indexOf(theme)).click();
+for (const theme of ["compter", "lettres", "observer", "couleurs"])
+  test(`the ${theme} island asks six questions, lets a child correct a mistake, and saves`, async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await muteVoice(page);
+    const qs = islandQuestions(theme);
+    await page.goto("/");
+    await expect(page.locator(".gentle-choice")).toHaveCount(4);
+    await openIsland(page, theme);
+    const dialog = page.getByRole("dialog");
+    for (const [i, q] of qs.entries()) {
+      await expect(dialog.getByLabel(`Étape ${i + 1} sur 6`)).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: q.prompt, exact: true })).toBeVisible();
+      if (i === 0) {
+        await giveAnswer(dialog, q, wrongAnswer(q));
+        await expect(dialog.locator(".self-check")).toBeVisible({ timeout: 8000 });
+      }
+      await giveAnswer(dialog, q);
+      await expect(dialog.locator(".gentle-save")).toContainText("enregistré", { timeout: 8000 });
+      if (i < 5) await dialog.getByRole("button", { name: "Étape suivante", exact: true }).click();
+    }
+    await expect(dialog.getByRole("heading", { name: "Tu as terminé ce parcours !" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Choisir un autre atelier" }).click();
+    await expect(page.locator(".gentle-choice").filter({ hasText: "6 / 6" })).toHaveCount(1);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    expect(errors).toEqual([]);
   });
-  await page.locator(".gentle-choice").first().click();
-  let dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Étape 1 sur 6")).toBeVisible();
-  await answerFoundation(dialog, qs[0]);
-  await expect(dialog.getByRole("status")).toContainText("enregistré");
-  await dialog
-    .getByRole("button", { name: "Faire une pause", exact: true })
-    .click();
+test("a journey resumes at the next step after a pause", async ({ page }) => {
+  await muteVoice(page);
+  const [first] = islandQuestions("compter");
+  await page.goto("/");
+  await openIsland(page, "compter");
+  const dialog = page.getByRole("dialog");
+  await giveAnswer(dialog, first);
+  await dialog.getByRole("button", { name: "Faire une pause", exact: true }).click();
   await expect(page.locator(".gentle-choice").first()).toContainText("1 / 6");
   await page.reload();
-  await page.locator(".gentle-choice").first().click();
-  dialog = page.getByRole("dialog");
+  await openIsland(page, "compter");
   await expect(dialog.getByLabel("Étape 2 sur 6")).toBeVisible();
-  for (let i = 1; i < 6; i++) {
-    await answerFoundation(dialog, qs[i]);
-    if (i === 2)
-      await page.screenshot({
-        path: `/tmp/taha-probleme-${test.info().project.name}.png`,
-        fullPage: true,
-      });
-    if (i < 5)
-      await dialog
-        .getByRole("button", { name: "Étape suivante", exact: true })
-        .click();
-  }
-  await expect(
-    dialog.getByRole("heading", { name: "Tu as terminé ce parcours !" }),
-  ).toBeVisible();
-  await dialog
-    .getByRole("button", { name: "Choisir un autre atelier" })
-    .click();
-  await expect(page.locator(".gentle-choice").first()).toContainText("6 / 6");
-  await expect
-    .poll(() =>
-      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-    )
-    .toBe(true);
 });
-test("reading journey includes syllables, building, reading and free tracing", async ({
-  page,
-}) => {
-  const { answerFoundation } = await import("../lib/activities.js");
-  const qs = dailyMission(
-    journeyThemePlan(createJourneyPlan(dayKey()), "lettres"),
-  ).questions;
+test("the question is read from a recording before any answer appears", async ({ page }) => {
+  const clips = [];
+  page.on("request", (r) => r.url().includes("/voix/") && clips.push(new URL(r.url()).pathname));
+  // La lecture ne se termine jamais ici : les réponses doivent donc rester cachées.
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () { fetch(this.src); return Promise.resolve(); };
+  });
+  const [q] = islandQuestions("lettres");
   await page.goto("/");
-  await page.locator(".gentle-choice").nth(1).click();
+  await openIsland(page, "lettres");
   const dialog = page.getByRole("dialog");
-  for (let i = 0; i < 6; i++) {
-    await answerFoundation(dialog, qs[i]);
-    if (i < 5)
-      await dialog.getByRole("button", { name: "Étape suivante" }).click();
-  }
-  await expect(
-    dialog.getByText("Tu as terminé ce parcours !", { exact: true }),
-  ).toBeVisible();
-  await expect(dialog.getByRole("status")).toContainText("enregistré");
+  await expect(dialog.getByRole("heading", { name: q.prompt, exact: true })).toBeVisible();
+  await expect.poll(() => clips).toContain(`/voix/${voiceFile(q.hands.sayPrompt || q.prompt)}.mp3`);
+  await expect(dialog.locator(".answer-area")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Je suis prêt à répondre" }).click();
+  await expect(dialog.locator(".answer-area")).toBeVisible();
 });
-test("discovery journey teaches before asking and lets a child correct a choice", async ({
-  page,
-}) => {
-  const { answerFoundation } = await import("../lib/activities.js");
-  const qs = dailyMission(
-    journeyThemePlan(createJourneyPlan(dayKey()), "observer"),
-  ).questions;
+test("the free color lab spins two paints into their mixture", async ({ page }) => {
+  await muteVoice(page);
   await page.goto("/");
-  await page.locator(".gentle-choice").nth(2).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.locator(".short-demo")).toHaveText(qs[0].hands.demo);
-  await dialog.getByRole("button", { name: "Écouter", exact: true }).click();
-  await dialog.getByRole("button", { name: "À moi d’essayer" }).click();
-  const wrong = qs[0].hands.choices.find((c) => c.value !== qs[0].hands.target);
-  await dialog.getByRole("button", { name: wrong.label, exact: true }).click();
-  await dialog
-    .getByRole("button", { name: "Je regarde si cela correspond" })
-    .click();
-  await expect(dialog.getByRole("status")).toContainText("essayer encore");
-  await dialog
-    .getByRole("button", { name: qs[0].hands.target, exact: true })
-    .click();
-  await dialog
-    .getByRole("button", { name: "Je regarde si cela correspond" })
-    .click();
-  for (let i = 1; i < 6; i++) {
-    await dialog.getByRole("button", { name: "Étape suivante" }).click();
-    await answerFoundation(dialog, qs[i]);
-  }
-  await expect(
-    dialog.getByRole("heading", { name: "Tu as terminé ce parcours !" }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: /Le labo des couleurs/ }).click();
+  const lab = page.getByRole("dialog");
+  await lab.getByRole("button", { name: "Peinture bleu", exact: true }).click();
+  await lab.getByRole("button", { name: "Peinture jaune", exact: true }).click();
+  await lab.getByRole("button", { name: /Fais tourner/ }).click();
+  await expect(lab.getByRole("status")).toHaveText("bleu + jaune = vert", { timeout: 8000 });
 });
 test("parent selects a shared level without automatic promotion", async ({
   page,
@@ -674,22 +646,4 @@ test("parent selects a shared level without automatic promotion", async ({
   await expect(
     page.getByRole("button", { name: "Je poursuis", exact: false }),
   ).toHaveAttribute("aria-pressed", "true");
-});
-
-test("math stories accept a numerical answer and let a child correct a mistake", async ({ page }) => {
-  const plan = journeyThemePlan(createJourneyPlan(dayKey()), "compter");
-  const q = dailyMission(plan).questions[0];
-  await page.goto("/");
-  await page.locator(".gentle-choice").first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "À moi d’essayer", exact: true }).click();
-  const input = dialog.getByLabel("Ma réponse", { exact: true });
-  await input.fill(String(Number(q.hands.target) + 1));
-  await dialog.getByRole("button", { name: "Je regarde si cela correspond", exact: true }).click();
-  await expect(dialog.getByRole("status")).toContainText("Reprends l’histoire");
-  await expect(input).toBeEnabled();
-  await input.fill(q.hands.target);
-  await dialog.getByRole("button", { name: "Je regarde si cela correspond", exact: true }).click();
-  await expect(dialog.getByRole("status")).toContainText("enregistré");
-  await expect(dialog).toContainText(`${q.hands.initial} + ${q.hands.change} = ${q.hands.target}`);
 });
