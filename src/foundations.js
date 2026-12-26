@@ -1,4 +1,6 @@
 import { lumniQuestions } from "./lumni.js";
+import { adventureQuestions, adventurePlan } from "./aventures.js";
+import { parseHandsResponse } from "./responses.js";
 // Small, stable exercises inspired by concrete manipulation, not a Montessori certification.
 export const foundationQuestions = [];
 function add(id, theme, subject, skill, title, prompt, hands) {
@@ -186,6 +188,7 @@ export const foundationLabel = (theme) =>
     compter: "Je compte",
     lettres: "Je joue avec les lettres",
     observer: "J’observe",
+    couleurs: "Je mélange les couleurs",
   })[theme];
 
 // v4 adds longer CP journeys. Published v3 IDs and plans remain readable.
@@ -650,7 +653,6 @@ export function diversifyJourneyPlan(plan, attempts = []) {
     .flatMap(a => a.questionIds));
   const level = plan.round - 199;
   if (![1, 2, 3].includes(level)) return plan;
-  const fresh = createJourneyPlan(plan.day, level);
   const used = new Set(plan.questionIds.filter(id => completed.has(id))
     .map(id => questions.get(id)).filter(q => q?.hands.kind === "story").map(calculationKey));
   const questionIds = plan.questionIds.map(id => {
@@ -658,7 +660,7 @@ export function diversifyJourneyPlan(plan, attempts = []) {
     if (q?.hands.kind !== "story" || completed.has(id)) return id;
     let chosen = q;
     if (used.has(calculationKey(q))) {
-      chosen = [...fresh.questionIds.map(id => questions.get(id)), ...foundationQuestions]
+      chosen = foundationQuestions
         .find(candidate => candidate?.hands.kind === "story" && candidate.id.startsWith("base-v5-") &&
           candidate.hands.palier === level && candidate.hands.operation === q.hands.operation &&
           !used.has(calculationKey(candidate)));
@@ -670,13 +672,17 @@ export function diversifyJourneyPlan(plan, attempts = []) {
 }
 
 // v6 activities (objectifs CP Lumni) join the bank after every published version.
-foundationQuestions.push(...lumniQuestions);
+foundationQuestions.push(...lumniQuestions, ...adventureQuestions);
+const byId = new Map(foundationQuestions.map((q) => [q.id, q]));
 
 export const JOURNEY_SIZE = 6;
-// Six steps per theme. Maths: 2 histoires + dizaines + bataille + train + calcul mental.
-// Lettres: son complexe + syllabe + tambour + mot à construire + mot-image + tracé.
-// Monde: 4 thèmes Lumni (catégories différentes) + 2 petites expériences.
-export function createJourneyPlan(day, level = 1) {
+// Six étapes par île, quatre îles. La sélection (adventurePlan) évite les questions récentes
+// et fait revenir plus tard celles qui ont demandé plusieurs essais.
+export const journeyBank = [
+  ...foundationQuestions.filter((q) => /^base-v4-(decouverte|tracer)-/.test(q.id) || q.id.startsWith("base-v6-monde-")),
+  ...adventureQuestions,
+];
+export function createJourneyPlan(day, level = 1, attempts = []) {
   if (
     ![1, 2, 3].includes(level) ||
     !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
@@ -684,72 +690,19 @@ export function createJourneyPlan(day, level = 1) {
     new Date(day).toISOString().slice(0, 10) !== day
   )
     throw new Error("Séance invalide.");
-  const n = Math.floor(Date.parse(day) / 86400000);
-  const pick = (list, count, offset = 0) =>
-    Array.from(
-      { length: count },
-      (_, i) => list[(n * count + offset + i) % list.length].id,
-    );
-  const v = (prefix) => foundationQuestions.filter((q) => q.id.startsWith(prefix));
-  const older = [...v("base-v4-"), ...v("base-v5-")];
-  const fresh = v("base-v6-");
-  const has = (part) => (q) => q.id.includes(part);
-  const upTo = (q) => q.hands.palier <= level;
-  // Favour the notions of the chosen palier while revisiting earlier ones.
-  const focus = (list) => {
-    const current = list.filter((q) => q.hands.palier === level);
-    return n % 3 === 2 || !current.length ? list.filter(upTo) : current;
-  };
-  const stories = older.filter(
-    (q) => q.hands.kind === "story" && q.id.startsWith("base-v5-") && q.hands.palier === level,
-  );
-  const plus = stories.filter((q) => q.hands.operation === "plus");
-  const minus = stories.filter((q) => q.hands.operation === "moins");
-  const mental = fresh.filter(has(n % 2 ? "-double-" : "-complement-"));
-  const reading = older.filter((q) => q.hands.theme === "lettres");
-  const short = (q) => level > 1 || (q.hands.word || q.hands.target).length <= 4;
-  const syllables =
-    n % 2
-      ? fresh.filter(has("-syllabe1-")).filter(upTo)
-      : reading.filter(has("syllabe-"));
-  const words = [
-    ...reading.filter((q) => q.hands.kind === "word" && short(q)),
-    ...fresh.filter(has("-fabrique-")).filter(upTo),
-  ];
-  const science = older.filter((q) => q.hands.theme === "observer");
-  const categories = Object.keys(
-    Object.fromEntries(fresh.filter(has("-monde-")).map((q) => [q.hands.category, 1])),
-  );
-  const world = Array.from({ length: 4 }, (_, i) => {
-    const category = categories[(n + i) % categories.length];
-    const list = fresh.filter((q) => q.hands.category === category);
-    return list[Math.floor(n / categories.length + i) % list.length].id;
-  });
-  return {
-    day,
-    round: 199 + level,
-    questionIds: [
-      ...pickCalculations(plus, n * 37, 1),
-      ...pickCalculations(minus, n * 53 + 11, 1),
-      ...pick(fresh.filter(has("-dizaines-")).filter((q) => q.hands.palier === level), 1),
-      ...pick(focus(fresh.filter(has("-bataille-"))), 1),
-      ...pick(focus(fresh.filter(has("-train-"))), 1),
-      ...pick(focus(mental), 1),
-      ...pick(focus(fresh.filter(has("-son-"))), 1),
-      ...pick(syllables, 1),
-      ...pick(focus(fresh.filter(has("-taper-"))), 1),
-      ...pick(words, 1),
-      ...pick(reading.filter((q) => q.id.includes("lire-") && short(q)), 1),
-      ...pick(reading.filter((q) => q.hands.kind === "trace" && short(q)), 1),
-      ...world,
-      ...pick(science, 2),
-    ],
-  };
+  const history = attempts
+    .filter((a) => a.round >= 200 && a.questionIds?.length === 1 && byId.has(a.questionIds[0]))
+    .map((a) => {
+      const id = a.questionIds[0];
+      const practice = parseHandsResponse(byId.get(id), a.responses?.[0]);
+      return { id, day: a.day, hard: !!practice && (practice.tries >= 2 || practice.helped) };
+    });
+  return { day, round: 199 + level, questionIds: adventurePlan(day, level, journeyBank, history) };
 }
-// A saved plan from before v6 is replaced by today's fresh plan, so the update shows the
+// A saved plan from before v7 is replaced by today's fresh plan, so the update shows the
 // new activities straight away. Finished steps stay in the carnet (attempts keep their IDs).
 export const isCurrentJourneyPlan = (plan) =>
-  !!plan && plan.questionIds.some((id) => id.startsWith("base-v6-"));
+  !!plan && plan.questionIds.some((id) => id.startsWith("base-v7-"));
 export function todayJourneyPlan(saved, generated) {
   return isCurrentJourneyPlan(saved) ? saved : generated;
 }
@@ -758,7 +711,7 @@ export function journeyThemePlan(plan, theme) {
     ...plan,
     questionIds: plan.questionIds.filter(
       (id) =>
-        foundationQuestions.find((q) => q.id === id)?.hands.theme === theme,
+        byId.get(id)?.hands.theme === theme,
     ),
   };
 }

@@ -48,7 +48,9 @@ import "./styles.css";
 import "./activities.css";
 import "./gentle.css";
 import "./fun.css";
-import { GentleHome, GentleSession } from "./GentleHome.jsx";
+import { GentleHome } from "./GentleHome.jsx";
+import { GentleSession } from "./GentleSession.jsx";
+import { say, hush } from "./voix.js";
 import { useProgress } from "./useProgress.js";
 import {
   ActivityAnswer,
@@ -868,16 +870,16 @@ function App() {
                 </p>
                 <div className="parent-levels">
                   {[
-                    [1, "Départ", "Nombres jusqu’à 10 · sons ou, on, ch · syllabes"],
+                    [1, "Départ", "Nombres jusqu’à 10 · syllabes simples, sons ou, on, ch"],
                     [
                       2,
                       "Je prends confiance",
-                      "Nombres jusqu’à 39 · dizaines · sons an, oi",
+                      "Nombres jusqu’à 39 · syllabes avec eau, an, ai, au",
                     ],
                     [
                       3,
                       "Je poursuis",
-                      "Nombres jusqu’à 100 · sons in, eau · calcul mental",
+                      "Nombres jusqu’à 100 · sons oi, in, gn et mots longs",
                     ],
                   ].map(([level, label, detail]) => (
                     <button
@@ -1473,7 +1475,7 @@ function Exercise({ mission, name, onClose, onFinish }) {
   }, [index, result, lessonReady]);
   useEffect(
     () => () => {
-      window.speechSynthesis?.cancel();
+      hush();
     },
     [],
   );
@@ -1481,7 +1483,7 @@ function Exercise({ mission, name, onClose, onFinish }) {
     if (saving) return;
     const updated = [...answers, selected];
     const updatedResponses = [...responses, selectedResponse];
-    window.speechSynthesis?.cancel();
+    hush();
     if (updated.length === mission.questions.length) {
       const attempt = {
         id: crypto.randomUUID(),
@@ -1513,13 +1515,8 @@ function Exercise({ mission, name, onClose, onFinish }) {
     }
   }
   function readQuestion() {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
     const text = `${question.lesson && !(question.mode === "science" && lessonReady) ? `${question.lesson.title}. ${question.lesson.text}. ` : ""}${question.mode === "science" && !lessonReady ? "Observe les changements dans le laboratoire." : question.prompt}. ${needsResponse(question) ? (question.model ? `Le modèle est ${question.model}.` : "") : question.mode === "science" && !lessonReady ? "" : question.options.map((o, i) => `${i + 1}. ${o}`).join(". ")}`;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "fr-FR";
-    utterance.rate = 0.85;
-    window.speechSynthesis.speak(utterance);
+    say(text);
   }
   const requestClose = () => {
     if (saving) return;
@@ -1684,7 +1681,7 @@ function Exercise({ mission, name, onClose, onFinish }) {
             {question.visual && (
               <div className="question-visual">{question.visual}</div>
             )}
-            {"speechSynthesis" in window && (
+            {(
               <button className="text-button listen" onClick={readQuestion}>
                 <Volume2 size={17} />{" "}
                 {question.mode === "science" && !lessonReady

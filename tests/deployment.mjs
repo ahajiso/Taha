@@ -1,6 +1,7 @@
 // Integration check for the built Docker image. No real credentials are used.
 import assert from "node:assert/strict";
-import { answerActivity, answerFoundation } from "./lib/activities.js";
+import { answerActivity } from "./lib/activities.js";
+import { giveAnswer, muteVoice } from "./lib/foundation.js";
 import { spawnSync } from "node:child_process";
 import {
   mkdtemp,
@@ -435,20 +436,20 @@ try {
   assert.equal(simple.status, 200);
   assert.equal(simple.body.plan.round, 200);
   const simpleQuestion = dailyMission(simple.body.plan).questions[0];
-  assert.ok(simpleQuestion.hands.quantity <= 6);
   const childContext = await browser.newContext({
     httpCredentials: { username: "parent", password },
   });
   const childPage = await childContext.newPage();
+  await muteVoice(childPage);
   await childPage.goto(base);
-  await childPage.getByRole("button", { name: /Je compte/ }).click();
-  await answerFoundation(childPage.getByRole("dialog"), simpleQuestion);
-  await childPage.getByText("Une étape de plus !", { exact: true }).waitFor();
+  await childPage.getByRole("button", { name: /L’île des Nombres/ }).click();
+  await giveAnswer(childPage.getByRole("dialog"), simpleQuestion);
+  await childPage.getByText("Une brique de plus !", { exact: true }).waitFor();
   await childPage
     .getByRole("button", { name: "Faire une pause", exact: true })
     .click();
   await childPage.reload();
-  await childPage.getByRole("button", { name: /Je compte/ }).click();
+  await childPage.getByRole("button", { name: /L’île des Nombres/ }).click();
   await childPage.getByLabel("Étape 2 sur 6").waitFor();
   const afterSimple = (await api("progress")).body.progress;
   const manipulation = afterSimple.attempts.find(

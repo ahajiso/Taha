@@ -188,7 +188,7 @@ export function useProgress() {
         (p) =>
           p.day === dayKey() &&
           p.round === 199 + (server.current.progress.foundationLevel || 1) &&
-          p.questionIds.length === 18,
+          p.questionIds.length === 24,
       );
       if (p) return dailyMission(journeyThemePlan(p, theme));
       throw error;

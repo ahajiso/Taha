@@ -102,7 +102,7 @@ export function validateProgress(value) {
           !Array.isArray(p.questionIds) ||
           !(
             p.questionIds.length === DAILY_SIZE ||
-            ([3, 18].includes(p.questionIds.length) &&
+            ([3, 18, 24].includes(p.questionIds.length) &&
               isFoundationIds(p.questionIds))
           ) ||
           new Set(p.questionIds).size !== p.questionIds.length ||

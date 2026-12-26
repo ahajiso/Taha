@@ -198,7 +198,7 @@ export async function createStore() {
       if (!foundationLabel(theme)) throw new Error("Activité invalide.");
       const day = dayKey();
       return change(({ progress }) => {
-        const plan = createJourneyPlan(day, progress.foundationLevel || 1);
+        const plan = createJourneyPlan(day, progress.foundationLevel || 1, progress.attempts);
         const existing = progress.dailyPlans?.find(p => p.day === day && p.round === plan.round);
         if (!existing) return { ...progress, dailyPlans: [...(progress.dailyPlans || []), plan] };
         if (!isCurrentJourneyPlan(existing))

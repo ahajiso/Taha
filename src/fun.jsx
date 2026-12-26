@@ -1,12 +1,14 @@
 // Couche de jeu : mascotte, sons synthétisés, confettis, gemmes et album d'autocollants.
 import React, { useMemo } from "react";
 import { DAILY_ID } from "./daily.js";
+import { CHEERS, RETRY } from "./voix.js";
 import { journeyThemePlan } from "./foundations.js";
 
 export const ISLANDS = {
   compter: { name: "L’île des Nombres", emoji: "🏝️", gem: "💎", color: "#e7a54b" },
   lettres: { name: "L’île des Sons", emoji: "🎵", gem: "🔷", color: "#6e9fc2" },
   observer: { name: "La forêt du Monde", emoji: "🌳", gem: "💚", color: "#73a873" },
+  couleurs: { name: "L’atelier des Couleurs", emoji: "🎨", gem: "🧡", color: "#b58ad6" },
 };
 
 /* ---------- Sons (Web Audio : aucun fichier à télécharger) ---------- */
@@ -48,52 +50,69 @@ export function playSound(kind) {
     else if (kind === "fanfare")
       [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(audio, f, i * 0.12, 0.3, "triangle", 0.2));
     else if (kind === "oops") [330, 262].forEach((f, i) => tone(audio, f, i * 0.14, 0.22, "sine", 0.12));
+    else if (kind === "spin") Array.from({ length: 14 }, (_, i) => tone(audio, 260 + i * 35, i * 0.15, 0.1, "triangle", 0.06));
     else if (kind === "drum") tone(audio, 110, 0, 0.18, "sine", 0.35);
     else tone(audio, 880, 0, 0.07, "sine", 0.08);
   } catch {}
 }
 
-/* ---------- Voix ---------- */
-export function say(text, rate = 0.8) {
-  if (!text || !window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "fr-FR";
-  u.rate = rate;
-  const voice = window.speechSynthesis
-    .getVoices()
-    .find((v) => v.lang?.toLowerCase().startsWith("fr"));
-  if (voice) u.voice = voice;
-  window.speechSynthesis.speak(u);
-}
-
-/* ---------- Mascotte ---------- */
-const CHEERS = [
-  "Bravo, explorateur !",
-  "Super ! Tu as trouvé !",
-  "Génial, une gemme de plus !",
-  "Quelle belle découverte !",
-  "Tu deviens très fort !",
-];
-const RETRY = [
-  "Presque ! On regarde encore ?",
-  "Pas encore… Essaie une autre idée !",
-  "Ce n’est pas grave de se tromper. On réessaie ?",
-];
 export const cheer = (seed = 0) => CHEERS[Math.abs(seed) % CHEERS.length];
 export const retry = (seed = 0) => RETRY[Math.abs(seed) % RETRY.length];
-export function Mascot({ message, mood = "calm", small = false }) {
+
+/* ---------- Les copains, en petits personnages de briques ---------- */
+const OUTFITS = { Taha: ["#3f9d55", "#2c7a40"], Enzo: ["#d8463c", "#a93029"], Idriss: ["#2f7fd0", "#205f9f"] };
+export function Buddy({ name = "Taha", message, mood = "calm", small = false, caption = false }) {
+  const [main, dark] = OUTFITS[name] || OUTFITS.Taha;
   return (
     <div className={`mascot mascot-${mood} ${small ? "mascot-small" : ""}`}>
-      <span className="mascot-owl" aria-hidden="true">
-        🦉
+      <span className="buddy">
+        <svg viewBox="0 0 80 110" role="img" aria-label={name}>
+          <rect x="20" y="82" width="18" height="24" rx="3" fill={dark} />
+          <rect x="42" y="82" width="18" height="24" rx="3" fill={dark} />
+          <path d="M24 50h32l8 34H16z" fill={main} />
+          <circle cx="12" cy="76" r="6" fill="#ffd23f" />
+          <circle cx="68" cy="76" r="6" fill="#ffd23f" />
+          <path d="M22 54 12 72M58 54l10 18" stroke={main} strokeWidth="9" strokeLinecap="round" />
+          <text x="40" y="75" textAnchor="middle" fontSize="18" fontWeight="900" fill="#fff">{name[0]}</text>
+          <rect x="22" y="16" width="36" height="34" rx="9" fill="#ffd23f" />
+          <path d="M20 24q0-14 20-14t20 14z" fill={dark} />
+          <rect x="54" y="20" width="16" height="5" rx="2.5" fill={dark} />
+          <rect x="33" y="5" width="14" height="7" rx="2" fill={main} />
+          <circle cx="33" cy="32" r="3" fill="#3b2f10" />
+          <circle cx="47" cy="32" r="3" fill="#3b2f10" />
+          <path d={mood === "happy" ? "M31 38q9 11 18 0z" : "M32 39q8 6 16 0"} fill={mood === "happy" ? "#8d2f22" : "none"} stroke="#3b2f10" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+        {caption && <small>{name}</small>}
       </span>
-      {message && (
-        <p className="mascot-bubble">
-          {message}
-        </p>
-      )}
+      {message && <p className="mascot-bubble">{message}</p>}
     </div>
+  );
+}
+
+/* ---------- La construction du jour : une mosaïque de briques ---------- */
+const BRICKS = { r: "#d8463c", b: "#2f7fd0", j: "#f2b921", v: "#3f9d55", g: "#9aa3ad", n: "#39404a", o: "#ef8330", w: "#f4f4f0" };
+const MODELS = [
+  ["une fusée", "...rr...", "..rwwr..", "..wbbw..", "..wbbw..", "..wwww..", ".rwwwwr.", "rrwwwwrr", "..ojjo.."],
+  ["un château", "g.g..g.g", "ggg..ggg", "gbg..gbg", "gggggggg", "ggjggjgg", "gggnnggg", "gggnnggg", "vvvvvvvv"],
+  ["un robot", "...jj...", ".bbbbbb.", ".bwbbwb.", ".bbrrbb.", "..gggg..", "bbbbbbbb", "b.bbbb.b", "..n..n.."],
+  ["un dinosaure", ".....vvv", ".....vnv", ".....vvv", "v...vvo.", "vv.vvvo.", ".vvvvvo.", "..vvvv..", "..v..v.."],
+  ["une voiture", "........", "..rrrr..", ".rbbrbr.", ".rbbrbr.", "rrrrrrrr", "jrrrrrrj", ".nn..nn.", ".nn..nn."],
+];
+export function Construction({ day, filled }) {
+  const [name, ...rows] = MODELS[Math.floor(Date.parse(day) / 86400000) % MODELS.length];
+  const cells = rows.flatMap((row, y) => [...row].map((c, x) => ({ c, x, y }))).filter((cell) => cell.c !== ".");
+  // On construit de bas en haut, comme en vrai.
+  const order = [...cells].sort((a, b) => b.y - a.y || a.x - b.x);
+  const shown = new Set(order.slice(0, Math.round(order.length * filled)));
+  return (
+    <svg className="construction" viewBox="0 0 80 80" role="img" aria-label={filled >= 1 ? `Construction terminée : ${name}` : "Construction mystère en cours"}>
+      {cells.map((cell) => (
+        <g key={`${cell.x}-${cell.y}`} opacity={shown.has(cell) ? 1 : 0.13}>
+          <rect x={cell.x * 10} y={cell.y * 10} width="9.4" height="9.4" rx="1.5" fill={shown.has(cell) ? BRICKS[cell.c] : "#8f9a88"} />
+          {shown.has(cell) && <circle cx={cell.x * 10 + 4.7} cy={cell.y * 10 + 4.7} r="2.4" fill="#fff" opacity="0.35" />}
+        </g>
+      ))}
+    </svg>
   );
 }
 
@@ -151,7 +170,7 @@ export function earnedStickers(progress) {
     }
   const stickers = [];
   for (const plan of progress.dailyPlans || []) {
-    if (plan.round < 200 || plan.questionIds.length !== 18) continue;
+    if (plan.round < 200 || ![18, 24].includes(plan.questionIds.length)) continue;
     const ids = done.get(`${plan.day}:${plan.round}`);
     if (!ids) continue;
     for (const theme of Object.keys(ISLANDS)) {

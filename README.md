@@ -92,7 +92,7 @@ En cas de coupure, l’interface indique les sessions en attente et les renvoie 
 
 Un ancien carnet de la première version peut être ajouté grâce au bouton « Récupérer mes progrès » sur l’appareil qui le contient. Les sessions sont ajoutées sans remplacer celles des autres appareils. Un fichier JSON peut aussi être importé : cette opération remplace explicitement le carnet commun, et une vérification de révision refuse le remplacement si un autre appareil l’a modifié entre-temps.
 
-Cette version utilise un seul carnet familial pour Taha, protégé par l’accès au site. Elle ne fournit pas encore plusieurs comptes ou plusieurs enfants. Les données sont stockées sur le Mac ; les polices sont distribuées avec l’interface, sans publicité ni mesure d’audience. La synthèse vocale dépend du service du navigateur.
+Cette version utilise un seul carnet familial pour Taha, protégé par l’accès au site. Elle ne fournit pas encore plusieurs comptes ou plusieurs enfants. Les données sont stockées sur le Mac ; les polices sont distribuées avec l’interface, sans publicité ni mesure d’audience. Les voix sont des enregistrements servis par le Mac (voir [scripts/voix](scripts/voix/README.md)) ; la synthèse du navigateur ne sert qu'en secours.
 
 ## Sauvegarder
 
@@ -122,6 +122,9 @@ Les tests utilisent `/usr/bin/chromium` lorsqu’il est disponible. Ailleurs, in
 - `src/questionBank.js` et `src/daily.js` : banque versionnée, sélection quotidienne et révisions.
 - `src/LearningArt.jsx` : défis visuels et parcours du jardin.
 - `src/workshops.js`, `src/ActivityControls.jsx` et `src/responses.js` : problèmes, lecture active, écriture, modèles scientifiques et validation des réponses.
+- `src/aventures.js` : questions actuelles (syllabes, lecture, maths, monde, couleurs) et choix du parcours du jour.
+- `src/GentleSession.jsx`, `src/materiel.jsx` et `src/ColorLab.jsx` : exercices, briques, disque des couleurs.
+- `src/voix.js` et `public/voix/` : voix enregistrées.
 - `src/progress.js` : validation des sauvegardes et calcul des récompenses.
 - `src/useProgress.js` : carnet partagé, copie locale, sessions en attente et synchronisation.
 - `src/main.jsx` et `src/styles.css` : interface et exercices.

@@ -92,119 +92,99 @@ test("fabricated finished values and invalid response metadata are rejected", ()
     );
 });
 
-test("CP journeys contain six distinct steps per theme with real word problems and learning content", async () => {
-  const { createJourneyPlan, journeyThemePlan } = await import(
-    "../src/foundations.js"
-  );
-  for (let level = 1; level <= 3; level++)
-    for (let day = 1; day <= 28; day++) {
-      const plan = createJourneyPlan(
-        `2026-11-${String(day).padStart(2, "0")}`,
-        level,
-      );
-      assert.equal(plan.questionIds.length, 18);
-      assert.equal(new Set(plan.questionIds).size, 18);
-      const maths = journeyThemePlan(plan, "compter").questionIds.map((id) =>
-        foundationQuestions.find((q) => q.id === id),
-      );
-      assert.equal(maths.filter((q) => q.hands.operation === "plus").length, 1);
-      assert.equal(
-        maths.filter((q) => q.hands.operation === "moins").length,
-        1,
-      );
-      // Objectifs CP (Lumni) : dizaines, comparer, suite des nombres, calcul mental.
-      for (const part of ["-dizaines-", "-bataille-", "-train-"])
-        assert.equal(maths.filter((q) => q.id.includes(part)).length, 1, part);
-      assert.equal(maths.filter((q) => /-(double|complement)-/.test(q.id)).length, 1);
-      assert.ok(maths.every((q) => q.hands.palier <= level));
-      for (const q of maths.filter((q) => q.hands.kind === "story"))
-        assert.equal(
-          Number(q.hands.target),
-          q.hands.initial +
-            (q.hands.operation === "plus" ? q.hands.change : -q.hands.change),
-        );
-      const letters = journeyThemePlan(plan, "lettres").questionIds.map((id) =>
-        foundationQuestions.find((q) => q.id === id),
-      );
-      assert.equal(letters.filter((q) => q.hands.kind === "trace").length, 1);
-      const science = journeyThemePlan(plan, "observer").questionIds.map((id) =>
-        foundationQuestions.find((q) => q.id === id),
-      );
-      assert.ok(
-        science.every(
-          (q) => q.skill === "sciences" && q.hands.demo && q.hands.offline,
-        ),
-      );
-      for (const q of [...letters, ...science].filter(
-        (q) => q.hands.kind === "match",
-      ))
-        assert.equal(
-          q.hands.choices.filter((c) => c.value === q.hands.target).length,
-          1,
-        );
-      assert.equal(maths.filter(q => q.hands.kind === "story").length, 2);
-      assert.equal(letters.filter(q => q.id.includes("-son-")).length, 1);
-      assert.equal(letters.filter(q => q.hands.kind === "clap").length, 1);
-      assert.equal(new Set(science.filter(q => q.hands.category).map(q => q.hands.category)).size, 4);
-      const q = maths[0];
-      const a = {
-        ...attempt(),
-        id: `new-${day}`,
-        round: plan.round,
-        day: plan.day,
-        questionIds: [q.id],
-        responses: [
-          JSON.stringify({ value: q.hands.target, tries: 0, helped: false }),
-        ],
-      };
-      assert.equal(
-        validateProgress({
-          ...emptyProgress(),
-          dailyPlans: [plan],
-          attempts: [a],
-        }).attempts.length,
-        1,
-      );
+const days = (count) =>
+  Array.from({ length: count }, (_, d) => new Date(Date.UTC(2026, 11, 27 + d)).toISOString().slice(0, 10));
+const done = (plan, id, tries = 0) => ({
+  ...attempt(), id: `${plan.day}-${id}`, day: plan.day, round: plan.round, questionIds: [id],
+  responses: [JSON.stringify({ value: byId(id).hands.target, tries, helped: false })],
+});
+const byId = (id) => foundationQuestions.find((q) => q.id === id);
+
+test("journeys have four islands of six different steps, valid and storable", async () => {
+  const { createJourneyPlan, journeyThemePlan } = await import("../src/foundations.js");
+  for (const level of [1, 2, 3])
+    for (const day of days(30)) {
+      const plan = createJourneyPlan(day, level);
+      assert.equal(new Set(plan.questionIds).size, 24);
+      for (const theme of ["compter", "lettres", "observer", "couleurs"])
+        assert.equal(journeyThemePlan(plan, theme).questionIds.length, 6, theme);
+      assert.ok(plan.questionIds.every((id) => byId(id).hands.palier <= level));
+      const stored = { ...emptyProgress(), dailyPlans: [plan], attempts: [done(plan, plan.questionIds[0])] };
+      assert.deepEqual(validateProgress(stored).dailyPlans, [plan]);
     }
-  const today = createJourneyPlan("2026-11-08");
-  assert.notDeepEqual(
-    today.questionIds,
-    createJourneyPlan("2026-11-09").questionIds,
-  );
-  assert.deepEqual(
-    validateProgress({
-      ...emptyProgress(),
-      dailyPlans: [plan, today],
-    }).dailyPlans.map((p) => p.round),
-    [100, 200],
-  );
+  assert.throws(() => createJourneyPlan("2026-12-27", 4));
 });
 
-test("a year of math journeys varies calculations rather than just story skins", async () => {
-  const { createJourneyPlan, journeyThemePlan } = await import('../src/foundations.js');
+test("a month of play does not repeat yesterday, and reading covers many words and formats", async () => {
+  const { createJourneyPlan, journeyThemePlan } = await import("../src/foundations.js");
   for (const level of [1, 2, 3]) {
-    const seen = { plus: new Set(), moins: new Set() };
-    for (let d = 0; d < 365; d++) {
-      const day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
-      const qs = journeyThemePlan(createJourneyPlan(day, level), 'compter').questionIds
-        .map(id => foundationQuestions.find(q => q.id === id));
-      for (const operation of ['plus', 'moins']) {
-        const [h] = qs.filter(q => q.hands.operation === operation).map(q => q.hands);
-        seen[operation].add(`${h.initial},${h.change}`);
+    const attempts = [], words = new Set(), formats = new Set();
+    let yesterday = [];
+    for (const day of days(30)) {
+      const plan = createJourneyPlan(day, level, attempts);
+      const repeated = plan.questionIds.filter((id) => yesterday.includes(id));
+      assert.deepEqual(repeated, [], `${day} palier ${level}`);
+      yesterday = plan.questionIds;
+      attempts.push(...plan.questionIds.map((id) => done(plan, id)));
+      for (const id of journeyThemePlan(plan, "lettres").questionIds) {
+        words.add(byId(id).hands.say || byId(id).hands.target);
+        formats.add(byId(id).hands.format);
       }
-      // Consecutive days do not repeat the same calculation.
-      const next = new Date(Date.UTC(2026, 0, 2 + d)).toISOString().slice(0, 10);
-      const story = (p) => p.questionIds.slice(0, 2).map(id => foundationQuestions.find(q => q.id === id).hands)
-        .map(h => `${h.operation}${h.initial},${h.change}`).join();
-      assert.notEqual(story(createJourneyPlan(day, level)), story(createJourneyPlan(next, level)), day);
     }
-    for (const operation of ['plus', 'moins']) {
-      const available = new Set(foundationQuestions
-        .filter(q => q.id.startsWith('base-v5-') && q.hands.palier === level && q.hands.operation === operation)
-        .map(q => `${q.hands.initial},${q.hands.change}`));
-      assert.ok(seen[operation].size >= Math.min(8, available.size - 2), `level ${level} ${operation}`);
-    }
+    assert.ok(words.size >= 50, `palier ${level} : ${words.size} mots ou syllabes`);
+    assert.ok(formats.size >= 9, `palier ${level} : ${formats.size} formats`);
   }
+});
+
+test("a difficult activity comes back two days later", async () => {
+  const { createJourneyPlan } = await import("../src/foundations.js");
+  const plan = createJourneyPlan("2026-12-27", 1);
+  const id = plan.questionIds.find((q) => q.includes("-lire-"));
+  const attempts = plan.questionIds.map((q) => done(plan, q, q === id ? 3 : 0));
+  assert.ok(!createJourneyPlan("2026-12-28", 1, attempts).questionIds.includes(id));
+  assert.ok(["2026-12-29", "2026-12-30", "2026-12-31"].some((d) => createJourneyPlan(d, 1, attempts).questionIds.includes(id)));
+});
+
+test("adventure questions have one right answer and never show it in the question", async () => {
+  const { adventureQuestions, mixOf, WORDS } = await import("../src/aventures.js");
+  assert.equal(new Set(adventureQuestions.map((q) => q.id)).size, adventureQuestions.length);
+  for (const w of WORDS) assert.equal(w.parts.join(""), w.word);
+  for (const q of adventureQuestions) {
+    const h = q.hands;
+    assert.match(q.id, /^base-v7-[a-z0-9-]+$/);
+    assert.ok(["Taha", "Enzo", "Idriss"].includes(h.ami) && h.demo && h.feedback && h.offline && h.objectif, q.id);
+    if (h.choices) {
+      assert.equal(h.choices.length, 3, q.id);
+      assert.equal(new Set(h.choices.map((c) => c.value)).size, 3, q.id);
+      assert.equal(h.choices.filter((c) => c.value === h.target).length, 1, q.id);
+    }
+    if (h.kind === "bricks") {
+      const box = [...h.bricks];
+      for (const part of h.target.split("-")) assert.ok(box.splice(box.indexOf(part), 1)[0] === part, q.id);
+    }
+    if (h.kind === "paint") {
+      const good = h.paints.flatMap((a, i) => h.paints.slice(i + 1).filter((b) => mixOf(a, b) === h.result).map((b) => [a, b].sort().join("+")));
+      assert.deepEqual(good, [h.target], q.id);
+    }
+    // Dans les exercices d'écoute, le mot n'est écrit ni dans la question ni dans l'indice.
+    if (["briques", "manque", "oreille", "tambour", "jumeaux"].includes(h.format))
+      assert.ok(!`${q.prompt} ${h.demo}`.includes(h.say), q.id);
+    if (h.format === "ecoute") assert.ok(!h.sayMore.includes("undefined"), q.id);
+    if (h.format === "monde") assert.ok(!h.demo.toLowerCase().includes(h.target.toLowerCase()), q.id);
+  }
+});
+
+test("every sentence of the current journeys has its recording", async () => {
+  const { existsSync, statSync } = await import("node:fs");
+  const { journeyBank } = await import("../src/foundations.js");
+  const { voiceFile, voiceTexts, CHEERS, RETRY, ISLAND_DONE } = await import("../src/voix.js");
+  const texts = [...new Set([...CHEERS, ...RETRY, ISLAND_DONE, ...journeyBank.flatMap(voiceTexts)])];
+  assert.equal(new Set(texts.map(voiceFile)).size, texts.length, "collision de noms de fichiers");
+  const missing = texts.filter((t) => {
+    const file = new URL(`../public/voix/${voiceFile(t)}.mp3`, import.meta.url);
+    return !existsSync(file) || statSync(file).size < 500;
+  });
+  assert.deepEqual(missing, []);
 });
 
 test("Lumni-aligned activities are valid, unique and pronounceable", async () => {
@@ -244,11 +224,11 @@ test("saved repeated 18+1 stories are repaired while completed answers stay vali
   assert.equal(validateProgress({...emptyProgress(), dailyPlans:[repaired], attempts:[completed]}).attempts.length, 1);
 });
 
-test("a journey saved before the Lumni update is replaced by today's new plan", async () => {
+test("a journey saved before this update is replaced by today's new plan", async () => {
   const { createJourneyPlan, todayJourneyPlan, isCurrentJourneyPlan } = await import('../src/foundations.js');
   const fresh = createJourneyPlan('2026-12-09', 1);
   const old = { ...fresh, questionIds: fresh.questionIds.map((id, i) =>
-    id.startsWith('base-v6-') ? foundationQuestions.filter(q => q.id.startsWith('base-v4-'))[i].id : id) };
+    id.startsWith('base-v7-') ? foundationQuestions.filter(q => q.id.startsWith('base-v4-'))[i].id : id) };
   assert.equal(isCurrentJourneyPlan(old), false);
   assert.equal(todayJourneyPlan(old, fresh), fresh);
   assert.equal(todayJourneyPlan(fresh, createJourneyPlan('2026-12-10', 1)), fresh);
