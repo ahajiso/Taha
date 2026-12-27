@@ -50,6 +50,7 @@ import "./gentle.css";
 import "./fun.css";
 import { GentleHome } from "./GentleHome.jsx";
 import { GentleSession } from "./GentleSession.jsx";
+import { Builder } from "./construction.jsx";
 import { say, hush } from "./voix.js";
 import { useProgress } from "./useProgress.js";
 import { InstallPanel, askLogin, useAppUpdates } from "./installation.jsx";
@@ -210,6 +211,7 @@ function App() {
     revision,
     needsLogin,
     saveAttempt,
+    saveConstruction,
     startDaily,
     startAtelier,
     setFoundationLevel,
@@ -257,16 +259,17 @@ function App() {
   const [page, setPage] = useState("home");
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [activeMission, setActiveMission] = useState(null);
+  const [building, setBuilding] = useState(null);
   const [modal, setModal] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const importRef = useRef(null);
   // Rien à perdre : ni activité, ni fenêtre ouverte, ni séance en attente d'enregistrement.
-  const idle = !activeMission && !modal && !pendingCount;
+  const idle = !activeMission && !building && !modal && !pendingCount;
   useAppUpdates(idle);
   useEffect(() => {
-    if (needsLogin && !activeMission && !modal) askLogin();
-  }, [needsLogin, activeMission, modal]);
+    if (needsLogin && !activeMission && !building && !modal) askLogin();
+  }, [needsLogin, activeMission, building, modal]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 5500);
@@ -329,6 +332,7 @@ function App() {
       <GentleHome
         progress={progress}
         onOpen={openAtelier}
+        onBuild={setBuilding}
         onParent={() => setPage("parent")}
         busy={dailyBusy}
         status={status}
@@ -342,7 +346,19 @@ function App() {
             mission={activeMission}
             attempts={attempts}
             onFinish={saveAttempt}
+            constructions={progress.constructions}
+            onBuild={(box) => {
+              setActiveMission(null);
+              setBuilding(box);
+            }}
             onClose={() => setActiveMission(null)}
+          />
+        )}
+        {building && (
+          <Builder
+            box={building}
+            onBuilt={saveConstruction}
+            onClose={() => setBuilding(null)}
           />
         )}
       </GentleHome>

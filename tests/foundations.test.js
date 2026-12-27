@@ -205,8 +205,9 @@ test("every sentence of the current journeys has its recording", async () => {
   const { existsSync, statSync } = await import("node:fs");
   const { journeyBank } = await import("../src/foundations.js");
   const { labTexts } = await import("../src/aventures.js");
+  const { buildTexts } = await import("../src/constructions.js");
   const { voiceFile, voiceTexts, CHEERS, RETRY, ISLAND_DONE } = await import("../src/voix.js");
-  const texts = [...new Set([...CHEERS, ...RETRY, ISLAND_DONE, ...labTexts, ...journeyBank.flatMap(voiceTexts)])];
+  const texts = [...new Set([...CHEERS, ...RETRY, ISLAND_DONE, ...labTexts, ...buildTexts, ...journeyBank.flatMap(voiceTexts)])];
   assert.equal(new Set(texts.map(voiceFile)).size, texts.length, "collision de noms de fichiers");
   const missing = texts.filter((t) => {
     const file = new URL(`../public/voix/${voiceFile(t)}.mp3`, import.meta.url);

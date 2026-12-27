@@ -34,7 +34,7 @@ Deux jours sur trois, les notions du palier choisi sont privilégiées ; le troi
 ## Couche de jeu
 
 - Accueil en trois îles, chacune avec 6 gemmes à gagner.
-- Coffre du jour (18 gemmes) qui s'ouvre quand les trois îles sont explorées.
+- Objet du jour : les défis donnent des briques, assemblées quand la boîte est pleine (voir le README).
 - Album d'autocollants : un autocollant par île terminée dans la journée, calculé à partir du carnet existant (rien de nouveau n'est stocké).
 - Mascotte (une chouette) qui encourage, confettis, petits sons synthétisés (aucun fichier audio), bouton pour couper les sons. Les animations s'arrêtent si l'appareil demande moins de mouvement.
 - Pour l'adulte : l'objectif CP de chaque étape apparaît sous l'activité « loin de l'écran ».

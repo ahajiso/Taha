@@ -225,6 +225,8 @@ try {
       method,
       headers: {
         Authorization: auth,
+        // Les conteneurs redémarrent pendant ce test : ne pas réutiliser une connexion fermée.
+        Connection: "close",
         ...(data ? { "Content-Type": "application/json" } : {}),
       },
       body: data ? JSON.stringify(data) : undefined,
@@ -450,7 +452,7 @@ try {
   await childPage.goto(base);
   await childPage.getByRole("button", { name: /L’île des Nombres/ }).click();
   await giveAnswer(childPage.getByRole("dialog"), simpleQuestion);
-  await childPage.getByText("Une brique de plus !", { exact: true }).waitFor();
+  await childPage.getByText(/^Tu gagnes \d briques !$/).waitFor();
   await childPage
     .getByRole("button", { name: "Faire une pause", exact: true })
     .click();
@@ -467,6 +469,10 @@ try {
     tries: 0,
     helped: false,
   });
+  const built = { construction: { day: simple.body.plan.day, object: "fusee" } };
+  assert.equal((await api("constructions", "POST", built)).status, 200);
+  assert.deepEqual((await api("constructions", "POST", built)).body.progress.constructions, [built.construction]);
+  assert.equal((await api("constructions", "POST", { construction: { day: "hier", object: "fusee" } })).status, 400);
   assert.equal((await api("daily", "POST", { extra: true })).status, 200);
   assert.ok(
     (await api("progress")).body.progress.dailyPlans.some(

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { X, Volume2, RotateCcw } from "lucide-react";
 import { DAILY_ID } from "./daily.js";
-import { Buddy, Confetti, playSound, cheer, retry, isMuted } from "./fun.jsx";
+import { Buddy, Confetti, playSound, cheer, completedToday, retry, isMuted } from "./fun.jsx";
+import { LooseBricks } from "./construction.jsx";
+import { BOX_FULL, bricksWon, dayBoxes } from "./constructions.js";
 import { say, hush, ISLAND_DONE, syllable } from "./voix.js";
 import { PAINTS, mixOf, some } from "./aventures.js";
 import { BeadTray, Brick, Bricks, Clock, Counters, Coins, ColoredWord, Disc, PaintShelf, Sentence, SPIN_TIME, TenBars, TensBoard, Train } from "./materiel.jsx";
@@ -9,7 +11,7 @@ import { BeadTray, Brick, Bricks, Clock, Counters, Coins, ColoredWord, Disc, Pai
 const readQuestion = (q) => [q.hands.sayPrompt || q.prompt, q.hands.say, q.hands.sayMore];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
+export function GentleSession({ mission, onFinish, onClose, onBuild, attempts = [], constructions = [] }) {
   const [index, setIndex] = useState(() => {
     const first = mission.questionIds.findIndex(
       (id) => !attempts.some((a) => a.day === mission.day && a.round === mission.round && a.questionIds?.includes(id)),
@@ -42,6 +44,12 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
 
   const finish = async ({ value, tries, helped }) => {
     playSound(isLast ? "fanfare" : "success");
+    // Refaire un défi déjà réussi aujourd'hui ne redonne pas de briques.
+    const before = completedToday(attempts, mission.day);
+    const bricks = before.has(q.id) ? [] : bricksWon(mission.day, before.size);
+    const boxes = dayBoxes(mission.day, before.size + (bricks.length ? 1 : 0), constructions);
+    const box = boxes.findLast((b) => b.bricks.length);
+    const full = bricks.length > 0 && box.ready;
     setSaving(true);
     const saved = await onFinish({
       id: crypto.randomUUID(),
@@ -54,9 +62,9 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
       responses: [JSON.stringify({ value, tries, helped })],
     });
     setSaving(false);
-    setResult({ ...saved, cheer: isLast ? ISLAND_DONE : cheer(index + tries) });
+    setResult({ ...saved, bricks, box, toBuild: boxes.find((b) => b.ready && !b.built), cheer: isLast ? ISLAND_DONE : cheer(index + tries) });
     setStage("done");
-    if (!isMuted()) say([isLast ? ISLAND_DONE : cheer(index + tries), ...[material.sayFeedback].flat()]);
+    if (!isMuted()) say([isLast ? ISLAND_DONE : cheer(index + tries), ...[material.sayFeedback].flat(), full && BOX_FULL]);
   };
   const goTo = (next) => {
     hush();
@@ -99,7 +107,13 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
           <>
             <Confetti seed={index + 1} count={isLast ? 60 : 28} />
             <Buddy name={material.ami} mood="happy" message={result.cheer} />
-            <h2>{isLast ? "Tu as terminé ce parcours !" : "Une brique de plus !"}</h2>
+            <h2>{isLast ? "Tu as terminé ce parcours !" : result.bricks.length ? `Tu gagnes ${result.bricks.length} briques !` : "Défi réussi !"}</h2>
+            {result.bricks.length > 0 && (
+              <div className="won-bricks">
+                <LooseBricks pieces={result.bricks} />
+                <span>{result.box.ready ? BOX_FULL : `Ta boîte : ${result.box.bricks.length} / ${result.box.object.pieces.length} briques`}</span>
+              </div>
+            )}
             {material.format === "briques" && (
               <Bricks parts={material.target.split("-")} joined />
             )}
@@ -112,6 +126,7 @@ export function GentleSession({ mission, onFinish, onClose, attempts = [] }) {
                   ? "Ton atelier est gardé sur cet appareil, en attendant la connexion."
                   : "Garde cette page ouverte et demande à un adulte de rétablir la connexion."}
             </p>
+            {result.toBuild && <button className="build-open" onClick={() => onBuild(result.toBuild)}>🧱 Construire {result.toBuild.object.name}</button>}
             <div className="gentle-actions">
               {isLast ? (
                 <button onClick={() => goTo(0)}><RotateCcw size={16} /> Refaire le parcours</button>
