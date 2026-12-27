@@ -3,7 +3,6 @@ import { dayKey } from "./daily.js";
 import {
   ISLANDS,
   Buddy,
-  Construction,
   Gems,
   playSound,
   isMuted,
@@ -13,6 +12,8 @@ import {
 } from "./fun.jsx";
 import { FRIENDS } from "./aventures.js";
 import { hush, unlockVoice } from "./voix.js";
+import { DayObject, Shelf } from "./construction.jsx";
+import { dayBefore, dayBoxes } from "./constructions.js";
 import { ColorLab } from "./ColorLab.jsx";
 import {
   createJourneyPlan,
@@ -29,6 +30,7 @@ const ISLAND_HINTS = {
 export function GentleHome({
   progress,
   onOpen,
+  onBuild,
   onParent,
   busy,
   status,
@@ -49,16 +51,26 @@ export function GentleHome({
     ]),
   );
   const gems = Object.values(counts).reduce((a, b) => a + b, 0);
-  const total = today.questionIds.length;
-  const chestOpen = gems >= total;
+  const chestOpen = gems >= today.questionIds.length;
   const [lab, setLab] = useState(false);
   const stickers = earnedStickers(progress);
-  const hello =
-    gems === 0
-      ? "Choisis une île ! Chaque étape ajoute des briques à notre construction."
-      : chestOpen
-        ? "La construction est finie ! Tu as exploré toutes les îles aujourd’hui."
-        : `Déjà ${gems} étape${gems > 1 ? "s" : ""} ! Encore ${total - gems} pour finir la construction.`;
+  const boxes = dayBoxes(dayKey(), completed.size, progress.constructions);
+  const yesterday = dayBefore(dayKey());
+  const late = dayBoxes(yesterday, completedToday(progress.attempts, yesterday).size, progress.constructions)
+    .find((b) => b.ready && !b.built);
+  const box = boxes.find((b) => !b.built);
+  const hello = !box
+    ? "Tout est construit ! Quel bel atelier !"
+    : box.ready
+      ? "Ta boîte de briques est pleine ! Tu peux construire !"
+      : box.bricks.length
+        ? `Déjà ${box.bricks.length} briques ! Encore ${box.missing} défi${box.missing > 1 ? "s" : ""} pour remplir la boîte.`
+        : "Choisis une île ! Chaque défi te donne des briques à assembler.";
+  const build = (b) => {
+    unlockVoice();
+    playSound("tap");
+    onBuild(b);
+  };
   return (
     <main className="gentle-home island-home">
       <header>
@@ -91,6 +103,7 @@ export function GentleHome({
         <p className="buddies-bubble">{hello}</p>
         <h1>Où partons-nous aujourd’hui ?</h1>
       </section>
+      <DayObject boxes={boxes} late={late} onBuild={build} />
       <div className="gentle-choices">
         {Object.entries(ISLANDS).map(([theme, island], i) => (
           <button
@@ -116,15 +129,7 @@ export function GentleHome({
           </button>
         ))}
       </div>
-      <section className="treasure" aria-label="Construction et album">
-        <div className="chest">
-          <Construction day={dayKey()} filled={gems / total} />
-          <div>
-            <strong>La construction du jour</strong>
-            <progress max={total} value={gems} />
-            <small>{gems} / {total} étapes</small>
-          </div>
-        </div>
+      <section className="treasure" aria-label="Album et constructions">
         <div className="album">
           <strong>Mon album</strong>
           {stickers.length ? (
@@ -144,6 +149,7 @@ export function GentleHome({
             </small>
           )}
         </div>
+        <Shelf constructions={progress.constructions} />
       </section>
       <button className="lab-open" onClick={() => { unlockVoice(); setLab(true); }}>
         🎨 Le labo des couleurs : fabrique toutes les couleurs

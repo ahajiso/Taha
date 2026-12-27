@@ -131,6 +131,19 @@ export async function createStore() {
         return { ...progress, attempts: [...progress.attempts, clean] };
       });
     },
+    /** Un objet du jour assemblé ; l'envoyer deux fois ne change rien. */
+    addConstruction(construction) {
+      const [clean] = validateProgress({
+        ...emptyProgress(),
+        constructions: [construction],
+      }).constructions;
+      return change(({ progress }) => {
+        const built = progress.constructions || [];
+        if (built.some((c) => c.day === clean.day && c.object === clean.object))
+          return null;
+        return { ...progress, constructions: [...built, clean] };
+      });
+    },
     daily(extra = false) {
       const day = dayKey();
       return change(({ progress }) => {

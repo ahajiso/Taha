@@ -49,6 +49,8 @@ export async function createApp() {
         return send(200, await store.daily(body.extra === true));
       if (req.method === "POST" && path === "/api/attempts")
         return send(200, await store.addAttempt(body.attempt));
+      if (req.method === "POST" && path === "/api/constructions")
+        return send(200, await store.addConstruction(body.construction));
       if (req.method === "PATCH" && path === "/api/profile")
         return send(200, await store.rename(body.name));
       if (req.method === "PUT" && path === "/api/progress")

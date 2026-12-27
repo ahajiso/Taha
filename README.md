@@ -32,9 +32,15 @@ Dans l’environnement cloud, utiliser `npm ci --cache /workspace/.npm-cache` si
 
 ## Les îles des petits explorateurs (objectifs CP inspirés de Lumni)
 
-L'accueil propose trois îles : **L'île des Nombres**, **L'île des Sons** et **La forêt du Monde**. Chaque étape réussie rapporte une gemme ; 18 gemmes ouvrent le coffre du jour et chaque île terminée ajoute un autocollant à l'album. Une chouette encourage l'enfant, des confettis et de petits sons synthétisés saluent les réussites (bouton pour couper les sons).
+L'accueil propose trois îles : **L'île des Nombres**, **L'île des Sons** et **La forêt du Monde**. Chaque étape réussie rapporte une gemme et chaque île terminée ajoute un autocollant à l'album. Une chouette encourage l'enfant, des confettis et de petits sons synthétisés saluent les réussites (bouton pour couper les sons).
 
 Les nouvelles activités (sons complexes, syllabes, dizaines, bataille de nombres, train des nombres, calcul mental, temps, espace, corps, vivant, matière, objets) suivent les rubriques CP de Lumni. La correspondance complète et les hypothèses sont dans [docs/LUMNI-CP.md](docs/LUMNI-CP.md).
+
+### L'objet du jour
+
+Chaque jour propose un objet à construire (fusée, dinosaure, camion de pompiers… 15 modèles dans `src/constructions.js`). Chaque défi réussi donne 2 ou 3 briques. Après 12 défis, soit deux îles, la boîte est pleine : l'enfant assemble les briques une à une, de bas en haut, en suivant le modèle. Il cherche la bonne longueur et la bonne couleur, puis glisse la brique ou touche sa place. Les 12 défis suivants remplissent la boîte d'un second objet, facultatif. Une boîte pleine peut encore être construite le lendemain.
+
+Les objets terminés sont enregistrés dans le carnet partagé (`constructions`) et rangés sur l'étagère de l'accueil. Une construction commencée est gardée sur l'appareil, à l'étage près. Pour ajouter un modèle, le dessiner avec une lettre par picot : les tests vérifient que chaque brique tient sur celles du dessous.
 
 ## Des parcours quotidiens en six étapes
 

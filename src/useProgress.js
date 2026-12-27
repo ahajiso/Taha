@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { emptyProgress, STORAGE_KEY, validateProgress } from "./progress.js";
 const CACHE_KEY = "taha-server-cache-v1";
 export const LOGIN_KEY = "taha-connexion-demandee";
+const BUILDS_KEY = "taha-pending-constructions-v1";
 const PENDING_KEY = "taha-pending-attempts-v1";
+const sameBuild = (a, b) => a.day === b.day && a.object === b.object;
 function localRead(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -27,25 +29,33 @@ export function useProgress() {
     progress: localRead(CACHE_KEY, emptyProgress()),
   });
   const pending = useRef(localRead(PENDING_KEY, emptyProgress()).attempts);
+  const builds = useRef(localRead(BUILDS_KEY, emptyProgress()).constructions || []);
+  const waiting = () => pending.current.length + builds.current.length;
   const flushing = useRef(null);
   const storageProblem = useRef(false);
-  const [pendingCount, setPendingCount] = useState(pending.current.length);
+  const [pendingCount, setPendingCount] = useState(waiting);
   const publish = useCallback(() => {
     const data = server.current.progress;
     const ids = new Set(data.attempts.map((a) => a.id));
+    const built = data.constructions || [];
     setProgress({
       ...data,
+      constructions: [...built, ...builds.current.filter((b) => !built.some((c) => sameBuild(b, c)))],
       attempts: [
         ...data.attempts,
         ...pending.current.filter((a) => !ids.has(a.id)),
       ],
     });
-    setPendingCount(pending.current.length);
+    setPendingCount(waiting());
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify(data));
       localStorage.setItem(
         PENDING_KEY,
         JSON.stringify({ ...emptyProgress(), attempts: pending.current }),
+      );
+      localStorage.setItem(
+        BUILDS_KEY,
+        JSON.stringify({ ...emptyProgress(), constructions: builds.current }),
       );
     } catch {
       storageProblem.current = true;
@@ -96,6 +106,12 @@ export function useProgress() {
           pending.current = pending.current.filter((a) => a.id !== attempt.id);
           accept(payload);
         }
+        while (builds.current.length) {
+          const construction = builds.current[0];
+          const payload = await request("constructions", "POST", { construction });
+          builds.current = builds.current.filter((b) => !sameBuild(b, construction));
+          accept(payload);
+        }
         setStatus("saved");
         return true;
       } catch {
@@ -118,7 +134,7 @@ export function useProgress() {
       try {
         sessionStorage.removeItem(LOGIN_KEY);
       } catch {}
-      if (pending.current.length) await flush();
+      if (waiting()) await flush();
       else setStatus("saved");
     } catch {
       setStatus("offline");
@@ -160,6 +176,12 @@ export function useProgress() {
     publish();
     const saved = await flush();
     return { saved, durable: !storageProblem.current };
+  };
+  const saveConstruction = async (construction) => {
+    if (!builds.current.some((b) => sameBuild(b, construction)))
+      builds.current.push(construction);
+    publish();
+    await flush();
   };
   const startDaily = async (extra = false) => {
     try {
@@ -213,7 +235,7 @@ export function useProgress() {
     setStatus("saved");
   };
   const replace = async (data, expectedRevision) => {
-    if (pending.current.length)
+    if (waiting())
       throw new Error(
         "Attendez l’enregistrement des sessions en attente avant de remplacer le carnet.",
       );
@@ -245,6 +267,7 @@ export function useProgress() {
     revision: server.current.revision,
     needsLogin,
     saveAttempt,
+    saveConstruction,
     startDaily,
     startAtelier,
     setFoundationLevel,

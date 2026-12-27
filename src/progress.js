@@ -14,6 +14,7 @@ import {
   dailyMission,
 } from "./daily.js";
 import { questionById } from "./questionBank.js";
+import { OBJECTS } from "./constructions.js";
 export const STORAGE_KEY = "taha-explorateurs-v1";
 export const emptyProgress = () => ({ version: 1, name: "Taha", attempts: [] });
 const missionById = new Map(missions.map((m) => [m.id, m]));
@@ -114,6 +115,17 @@ export function validateProgress(value) {
   )
     throw new Error("Cette sauvegarde contient une séance invalide.");
   if (
+    value.constructions !== undefined &&
+    (!Array.isArray(value.constructions) ||
+      value.constructions.length > 100000 ||
+      value.constructions.some(
+        (c) => !validDay(c?.day) || !Object.hasOwn(OBJECTS, c.object),
+      ) ||
+      new Set(value.constructions.map((c) => `${c.day}:${c.object}`)).size !==
+        value.constructions.length)
+  )
+    throw new Error("Cette sauvegarde contient une construction invalide.");
+  if (
     value.foundationLevel !== undefined &&
     ![1, 2, 3].includes(value.foundationLevel)
   )
@@ -128,6 +140,14 @@ export function validateProgress(value) {
             day: p.day,
             round: p.round,
             questionIds: [...p.questionIds],
+          })),
+        }
+      : {}),
+    ...(value.constructions !== undefined
+      ? {
+          constructions: value.constructions.map((c) => ({
+            day: c.day,
+            object: c.object,
           })),
         }
       : {}),

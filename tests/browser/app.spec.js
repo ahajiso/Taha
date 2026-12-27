@@ -48,6 +48,10 @@ test.beforeEach(async ({ page }) => {
       }
       plan = journeyThemePlan(full, body.theme);
     }
+    if (req.method() === "POST" && path === "/api/constructions") {
+      progress.constructions = [...(progress.constructions || []), body.construction];
+      revision++;
+    }
     if (req.method() === "PATCH" && path === "/api/learning-level") {
       progress.foundationLevel = body.level;
       revision++;
@@ -700,4 +704,85 @@ test("math stories come with objects to touch, for every kind of visual", async 
     await expect(dialog.locator(".gentle-save")).toBeVisible();
     if (i < ids.length - 1) await dialog.getByRole("button", { name: "Étape suivante" }).click();
   }
+});
+
+test("challenges give bricks, and the full box is assembled into the object of the day", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await muteVoice(page);
+  const { dayBoxes } = await import("../../src/constructions.js");
+  const day = dayKey();
+  const { object } = dayBoxes(day, 0)[0];
+  const letters = islandQuestions("lettres");
+  const attempts = [...islandQuestions("compter"), ...letters.slice(0, 5)].map((q, i) => ({
+    id: `defi-${i}`, missionId: "daily-v1", date: new Date().toISOString(), day, round: 200, questionIds: [q.id], answers: [q.answer],
+    responses: [JSON.stringify({ value: q.hands.target, tries: 0, helped: false })],
+  }));
+  const shot = (name, fullPage = false) => page.screenshot({ path: `test-results/objet-${name}-${test.info().project.name}.png`, fullPage });
+  await page.goto("/");
+  const today = page.getByRole("region", { name: "L’objet du jour" });
+  await expect(today).toContainText("encore 12 défis");
+  await page.evaluate((progress) => fetch("/api/progress", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expectedRevision: 0, progress }),
+  }), { version: 1, name: "Taha", attempts });
+  await page.reload();
+  await expect(today).toContainText("encore 1 défi");
+  await shot("accueil", true);
+  // Le dernier défi remplit la boîte.
+  await openIsland(page, "lettres");
+  const dialog = page.getByRole("dialog");
+  await giveAnswer(dialog, letters[5]);
+  await expect(dialog.locator(".won-bricks .lego").first()).toBeVisible();
+  await expect(dialog.locator(".won-bricks")).toContainText("pleine");
+  await shot("briques");
+  await dialog.getByRole("button", { name: /Construire/ }).click();
+  const tray = dialog.locator(".build-tray .lego");
+  const slots = dialog.locator(".lego-slot");
+  const placed = dialog.locator(".lego-placed");
+  await expect(placed).toHaveCount(0);
+  const layers = [...new Set(object.pieces.map((p) => p.y))].map((y) => object.pieces.filter((p) => p.y === y));
+  const names = { r: "rouge", b: "bleue", j: "jaune", v: "verte", g: "grise", n: "noire", o: "orange", w: "blanche" };
+  let count = 0;
+  for (const [n, layer] of layers.entries()) {
+    if (n === Math.floor(layers.length / 2)) {
+      await shot("montage");
+      expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+      // Une pause garde les étages terminés.
+      await dialog.getByRole("button", { name: "Fermer la construction" }).click();
+      await today.getByRole("button", { name: "🧱 Construire maintenant" }).click();
+      await expect(placed).toHaveCount(count);
+    }
+    const wrong = layer.find((p) => p.w !== layer[0].w || p.c !== layer[0].c);
+    if (wrong) {
+      await tray.and(dialog.getByRole("button", { name: `Brique ${names[layer[0].c]} de ${layer[0].w}`, exact: true })).first().click();
+      await dialog.getByRole("button", { name: `Place de ${wrong.w}, colonne ${wrong.x + 1}`, exact: true }).click();
+      await expect(dialog.getByRole("status")).toContainText(/trop|couleur/);
+      await expect(placed).toHaveCount(count);
+    }
+    for (const [i, p] of layer.entries()) {
+      const brick = tray.and(dialog.getByRole("button", { name: `Brique ${names[p.c]} de ${p.w}`, exact: true })).first();
+      const slot = dialog.getByRole("button", { name: `Place de ${p.w}, colonne ${p.x + 1}`, exact: true });
+      if (i === 0) {
+        const from = await brick.boundingBox(), to = await slot.boundingBox();
+        await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
+        await page.mouse.up();
+      } else {
+        await brick.click();
+        await slot.click();
+      }
+      await expect(placed).toHaveCount(++count);
+    }
+  }
+  await expect(slots).toHaveCount(0);
+  await expect(dialog.getByRole("heading")).toContainText("Tu as construit");
+  await shot("fini");
+  await dialog.getByRole("button", { name: "La ranger sur mon étagère" }).click();
+  await expect(page.locator(".shelf .lego-board")).toHaveCount(1);
+  await expect(today).toContainText("Encore un objet, si tu veux");
+  await page.reload();
+  await expect(page.locator(".shelf .lego-board")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
 });

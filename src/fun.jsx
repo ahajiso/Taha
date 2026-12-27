@@ -51,6 +51,7 @@ export function playSound(kind) {
       [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(audio, f, i * 0.12, 0.3, "triangle", 0.2));
     else if (kind === "oops") [330, 262].forEach((f, i) => tone(audio, f, i * 0.14, 0.22, "sine", 0.12));
     else if (kind === "spin") Array.from({ length: 14 }, (_, i) => tone(audio, 260 + i * 35, i * 0.15, 0.1, "triangle", 0.06));
+    else if (kind === "click") [240, 180].forEach((f, i) => tone(audio, f, i * 0.05, 0.07, "square", 0.07));
     else if (kind === "drum") tone(audio, 110, 0, 0.18, "sine", 0.35);
     else tone(audio, 880, 0, 0.07, "sine", 0.08);
   } catch {}
@@ -86,33 +87,6 @@ export function Buddy({ name = "Taha", message, mood = "calm", small = false, ca
       </span>
       {message && <p className="mascot-bubble">{message}</p>}
     </div>
-  );
-}
-
-/* ---------- La construction du jour : une mosaïque de briques ---------- */
-const BRICKS = { r: "#d8463c", b: "#2f7fd0", j: "#f2b921", v: "#3f9d55", g: "#9aa3ad", n: "#39404a", o: "#ef8330", w: "#f4f4f0" };
-const MODELS = [
-  ["une fusée", "...rr...", "..rwwr..", "..wbbw..", "..wbbw..", "..wwww..", ".rwwwwr.", "rrwwwwrr", "..ojjo.."],
-  ["un château", "g.g..g.g", "ggg..ggg", "gbg..gbg", "gggggggg", "ggjggjgg", "gggnnggg", "gggnnggg", "vvvvvvvv"],
-  ["un robot", "...jj...", ".bbbbbb.", ".bwbbwb.", ".bbrrbb.", "..gggg..", "bbbbbbbb", "b.bbbb.b", "..n..n.."],
-  ["un dinosaure", ".....vvv", ".....vnv", ".....vvv", "v...vvo.", "vv.vvvo.", ".vvvvvo.", "..vvvv..", "..v..v.."],
-  ["une voiture", "........", "..rrrr..", ".rbbrbr.", ".rbbrbr.", "rrrrrrrr", "jrrrrrrj", ".nn..nn.", ".nn..nn."],
-];
-export function Construction({ day, filled }) {
-  const [name, ...rows] = MODELS[Math.floor(Date.parse(day) / 86400000) % MODELS.length];
-  const cells = rows.flatMap((row, y) => [...row].map((c, x) => ({ c, x, y }))).filter((cell) => cell.c !== ".");
-  // On construit de bas en haut, comme en vrai.
-  const order = [...cells].sort((a, b) => b.y - a.y || a.x - b.x);
-  const shown = new Set(order.slice(0, Math.round(order.length * filled)));
-  return (
-    <svg className="construction" viewBox="0 0 80 80" role="img" aria-label={filled >= 1 ? `Construction terminée : ${name}` : "Construction mystère en cours"}>
-      {cells.map((cell) => (
-        <g key={`${cell.x}-${cell.y}`} opacity={shown.has(cell) ? 1 : 0.13}>
-          <rect x={cell.x * 10} y={cell.y * 10} width="9.4" height="9.4" rx="1.5" fill={shown.has(cell) ? BRICKS[cell.c] : "#8f9a88"} />
-          {shown.has(cell) && <circle cx={cell.x * 10 + 4.7} cy={cell.y * 10 + 4.7} r="2.4" fill="#fff" opacity="0.35" />}
-        </g>
-      ))}
-    </svg>
   );
 }
 
