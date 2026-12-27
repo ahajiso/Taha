@@ -33,9 +33,22 @@ function playFile(text) {
     const el = audio();
     finish = resolve;
     el.onended = resolve;
-    el.onerror = reject;
-    el.src = `/voix/${voiceFile(text)}.mp3`;
-    el.play().catch(reject);
+    const mine = turn;
+    const attempt = (url, failed) => {
+      let over = false;
+      const fail = (error) => {
+        if (over) return;
+        over = true;
+        if (mine === turn) failed(error);
+        else resolve();
+      };
+      el.onerror = fail;
+      el.src = url;
+      el.play().catch(fail);
+    };
+    const url = `/voix/${voiceFile(text)}.mp3`;
+    // Second essai sans passer par la copie hors ligne, avant la voix de secours.
+    attempt(url, navigator.serviceWorker?.controller ? () => attempt(`${url}?direct`, reject) : reject);
   });
 }
 const PREFERRED = /amélie|amelie|audrey|aurélie|aurelie|thomas|marie|google|natural|premium|enhanced|siri/i;

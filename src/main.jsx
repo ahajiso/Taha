@@ -52,6 +52,7 @@ import { GentleHome } from "./GentleHome.jsx";
 import { GentleSession } from "./GentleSession.jsx";
 import { say, hush } from "./voix.js";
 import { useProgress } from "./useProgress.js";
+import { InstallPanel, askLogin, useAppUpdates } from "./installation.jsx";
 import {
   ActivityAnswer,
   ScienceLesson,
@@ -207,6 +208,7 @@ function App() {
     legacy,
     pendingCount,
     revision,
+    needsLogin,
     saveAttempt,
     startDaily,
     startAtelier,
@@ -259,6 +261,12 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const importRef = useRef(null);
+  // Rien à perdre : ni activité, ni fenêtre ouverte, ni séance en attente d'enregistrement.
+  const idle = !activeMission && !modal && !pendingCount;
+  useAppUpdates(idle);
+  useEffect(() => {
+    if (needsLogin && !activeMission && !modal) askLogin();
+  }, [needsLogin, activeMission, modal]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 5500);
@@ -914,6 +922,7 @@ function App() {
                   Parcours précédents (parent)
                 </button>
               </section>
+              <InstallPanel />
               <div className="parent-intro">
                 <Sprout size={23} />
                 <p>

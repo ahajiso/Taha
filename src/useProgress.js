@@ -3,6 +3,7 @@ import { dailyMission, dayKey } from "./daily.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { emptyProgress, STORAGE_KEY, validateProgress } from "./progress.js";
 const CACHE_KEY = "taha-server-cache-v1";
+export const LOGIN_KEY = "taha-connexion-demandee";
 const PENDING_KEY = "taha-pending-attempts-v1";
 function localRead(key, fallback) {
   try {
@@ -17,6 +18,7 @@ export function useProgress() {
     localRead(CACHE_KEY, emptyProgress()),
   );
   const [ready, setReady] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [status, setStatus] = useState("loading");
   const [warning, setWarning] = useState("");
   const [legacy, setLegacy] = useState(() => localRead(STORAGE_KEY, null));
@@ -72,6 +74,7 @@ export function useProgress() {
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(12000),
     });
+    setNeedsLogin(response.status === 401);
     let data;
     try {
       data = await response.json();
@@ -112,6 +115,9 @@ export function useProgress() {
     try {
       accept(await request("progress"));
       setReady(true);
+      try {
+        sessionStorage.removeItem(LOGIN_KEY);
+      } catch {}
       if (pending.current.length) await flush();
       else setStatus("saved");
     } catch {
@@ -129,6 +135,10 @@ export function useProgress() {
       );
     }
     refresh();
+    // Mac injoignable : ne pas faire attendre l'enfant si l'appareil a déjà une copie du carnet.
+    const impatience = setTimeout(() => {
+      if (localRead(CACHE_KEY, null)) setReady(true);
+    }, 4000);
     const interval = setInterval(refresh, 15000);
     const foreground = () => {
       if (document.visibilityState !== "hidden") refresh();
@@ -138,6 +148,7 @@ export function useProgress() {
     document.addEventListener("visibilitychange", foreground);
     return () => {
       clearInterval(interval);
+      clearTimeout(impatience);
       window.removeEventListener("focus", foreground);
       window.removeEventListener("online", foreground);
       document.removeEventListener("visibilitychange", foreground);
@@ -232,6 +243,7 @@ export function useProgress() {
     legacy,
     pendingCount,
     revision: server.current.revision,
+    needsLogin,
     saveAttempt,
     startDaily,
     startAtelier,
