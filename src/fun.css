@@ -266,6 +266,18 @@
 .paint-pots { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 18px 0; }
 .paint-pots button { min-width: 92px; padding: 10px; border: 3px solid #e2e3d7; border-radius: 16px; background: #fffefa; display: grid; justify-items: center; gap: 6px; font-size: 16px; color: #405d47; }
 .paint-pots button[aria-pressed="true"] { border-color: #3f9d55; background: #eef7ee; }
+.paint-shelf { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; margin: 14px 0; }
+.paint-row > small { display: block; font-size: 15px; font-weight: 800; color: #6a7f6a; }
+.paint-row .paint-pots { margin: 6px 0; }
+.paint-hidden { min-width: 92px; padding: 10px; border: 3px dashed #cfcdc2; border-radius: 16px; display: grid; place-items: center; }
+.paint-hidden .paint-pot { display: grid; place-items: center; background: #f3f1e8; font: 900 28px "Nunito Variable", sans-serif; color: #8b8f80; }
+.paint-recipe { display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 800; color: #6a7f6a; }
+.paint-recipe i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #b9b7ab; }
+.paint-found { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 0 14px; }
+.paint-found > span:not(.paint-hidden) { display: grid; justify-items: center; gap: 4px; min-width: 84px; font-size: 14px; color: #405d47; }
+.paint-found .paint-pot { width: 40px; height: 40px; }
+.paint-found .paint-hidden { min-width: 84px; padding: 6px; }
+.lab-rule { margin: 4px 0 10px; font-size: 19px; font-weight: 800; color: #2f7d44; }
 .paint-pot { width: 58px; height: 58px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #cfcdc2, inset -6px -6px 0 #0001; }
 .lab-result { min-height: 32px; font-size: 24px; font-weight: 800; color: #48604d; }
 
@@ -298,6 +310,10 @@
   .colored-sentence { font-size: 25px; padding: 14px; gap: 4px 11px; }
   .brick, .material-options .brick { min-width: 72px; height: 68px; font-size: 28px; padding: 6px 11px 0; }
   .disc { width: 165px; height: 165px; }
+  .paint-shelf { gap: 4px 12px; }
+  .paint-pots { gap: 8px; }
+  .paint-pots button, .paint-hidden { min-width: 82px; padding: 7px; }
+  .paint-shelf .paint-pot { width: 44px; height: 44px; }
   .number-train b { min-width: 54px; font-size: 24px; }
   .number-train { font-size: 34px; }
 }

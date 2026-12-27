@@ -1,6 +1,6 @@
 // Le matériel des exercices : briques, disque de couleurs, horloge, monnaie, train.
 import React, { useState } from "react";
-import { PAINTS, mixOf } from "./aventures.js";
+import { BASE, PAINTS, PRIMARY, mixOf, recipeOf } from "./aventures.js";
 
 const BRICK_COLORS = ["#d8463c", "#2f7fd0", "#f2b921", "#3f9d55", "#8a5cc0", "#ef8330"];
 const DARK_TEXT = new Set(["#f2b921"]);
@@ -67,6 +67,47 @@ export function Disc({ colors, spin }) {
       <span className="disc-pin" />
       {!b && <span className="disc-unknown">?</span>}
     </div>
+  );
+}
+
+/* Les pots, rangés : couleurs de base, blanc et noir, puis couleurs secondaires.
+   « hidden » : places vides des couleurs encore à découvrir. */
+export function PaintShelf({ paints, chosen, disabled, glow = [], hidden = 0, recipes = false, onPick }) {
+  const rows = [
+    ["Les couleurs de base", paints.filter((c) => PRIMARY.includes(c))],
+    ["Le blanc et le noir", paints.filter((c) => BASE.includes(c) && !PRIMARY.includes(c))],
+    ["Les couleurs secondaires", paints.filter((c) => !BASE.includes(c)), hidden],
+  ];
+  return (
+    <div className="paint-shelf">
+      {rows.map(([title, names, empty = 0]) => names.length + empty > 0 && (
+        <div className="paint-row" role="group" aria-label={title} key={title}>
+          <small>{title}</small>
+          <div className="paint-pots">
+            {names.map((name) => (
+              <button key={name} aria-label={`Peinture ${name}`} aria-pressed={chosen.includes(name)}
+                className={glow.includes(name) ? "answer-glow" : ""} disabled={disabled} onClick={() => onPick(name)}>
+                <i className="paint-pot" style={{ background: PAINTS[name] }} />
+                <strong>{name}</strong>
+                {recipes && !BASE.includes(name) && <Recipe color={name} />}
+              </button>
+            ))}
+            {Array.from({ length: empty }, (_, i) => <HiddenPaint key={i} />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+export const HiddenPaint = () => (
+  <span className="paint-hidden" role="img" aria-label="Couleur à découvrir"><i className="paint-pot">?</i></span>
+);
+/* La recette d'une couleur, en deux pastilles. */
+export function Recipe({ color, from = recipeOf(color) }) {
+  return (
+    <span className="paint-recipe" role="img" aria-label={`${from[0]} et ${from[1]}`}>
+      <i style={{ background: PAINTS[from[0]] }} />+<i style={{ background: PAINTS[from[1]] }} />
+    </span>
   );
 }
 

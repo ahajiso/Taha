@@ -481,15 +481,59 @@ export const PAINTS = {
   rouge: "#e23b2e", jaune: "#ffd21f", bleu: "#1f6fd6", blanc: "#ffffff", noir: "#23252b",
   orange: "#f5881f", vert: "#3aa655", violet: "#7d4bb3", rose: "#f7a6bd", gris: "#8f939b",
   marron: "#84502b", "bleu clair": "#93c5f5", "vert clair": "#a5dba0", "bleu foncé": "#143a75",
+  "jaune clair": "#fff0a3", "orange clair": "#fcc890", "violet clair": "#c3aade",
+  "rouge foncé": "#8a1f1b", "vert foncé": "#1f5c35", "violet foncé": "#45286b", kaki: "#7d7228",
 };
+// On part toujours de ces cinq peintures ; les couleurs secondaires se fabriquent.
+export const PRIMARY = ["rouge", "jaune", "bleu"];
+export const BASE = [...PRIMARY, "blanc", "noir"];
+export const SECONDARY = ["orange", "vert", "violet"];
 export const MIXES = [
   ["rouge", "jaune", "orange", 1], ["bleu", "jaune", "vert", 1], ["rouge", "bleu", "violet", 1], ["rouge", "blanc", "rose", 1],
   ["noir", "blanc", "gris", 1], ["bleu", "blanc", "bleu clair", 2], ["vert", "blanc", "vert clair", 2], ["bleu", "noir", "bleu foncé", 2], ["orange", "bleu", "marron", 2],
 ];
 export const some = (color) => (/^[aeiouyéh]/.test(color) ? `de l’${color}` : `du ${color}`);
+// Mélanges du labo seulement : ils complètent la logique (blanc = plus clair, noir = plus foncé).
+const LAB_MIXES = [
+  ["jaune", "blanc", "jaune clair"], ["orange", "blanc", "orange clair"], ["violet", "blanc", "violet clair"],
+  ["rouge", "noir", "rouge foncé"], ["vert", "noir", "vert foncé"], ["violet", "noir", "violet foncé"], ["jaune", "noir", "kaki"],
+  ["orange", "noir", "marron"], ["vert", "rouge", "marron"], ["violet", "jaune", "marron"],
+];
 const mixKey = (a, b) => [a, b].sort().join("+");
-const mixTable = new Map(MIXES.map(([a, b, r]) => [mixKey(a, b), r]));
+const allMixes = [...MIXES, ...LAB_MIXES];
+const mixTable = new Map(allMixes.map(([a, b, r]) => [mixKey(a, b), r]));
 export const mixOf = (a, b) => (a === b ? a : mixTable.get(mixKey(a, b)));
+// Un seul enregistrement par mélange, quel que soit l'ordre choisi par l'enfant.
+export const mixSentence = (a, b) => {
+  const [x, y, result] = allMixes.find(([p, q]) => mixKey(p, q) === mixKey(a, b));
+  return `${x} et ${y}, cela donne ${result}.`;
+};
+/* Le labo : quatre découvertes, dans l'ordre. L'enfant trouve la règle en mélangeant ;
+   elle n'est dite qu'après. « need » : combien de couleurs de « finds » trouver. */
+const madeWith = (color, except) => [...new Set(allMixes.filter((m) => m.includes(color) && !except.includes(m[2])).map((m) => m[2]))];
+export const LAB_STEPS = [
+  { finds: SECONDARY, need: 3, goal: "Mélange le rouge, le jaune et le bleu, deux par deux. Trouve les trois couleurs cachées !",
+    rule: "Avec les trois couleurs de base, tu as fabriqué l’orange, le vert et le violet !" },
+  { finds: madeWith("blanc", ["gris"]), need: 3, goal: "Que fait le blanc ? Mélange-le avec trois couleurs différentes.",
+    rule: "Tu as trouvé : le blanc rend les couleurs plus claires !" },
+  { finds: madeWith("noir", ["gris"]), need: 3, goal: "Et le noir, que fait-il ? Mélange-le avec trois couleurs différentes.",
+    rule: "Tu as trouvé : le noir rend les couleurs plus foncées !" },
+  { finds: ["gris", "marron"], need: 2, goal: "Il reste deux couleurs mystère : le gris et le marron. Comment les fabriquer ?",
+    rule: "Bravo ! Tu connais la logique des couleurs. Maintenant, mélange comme tu veux !" },
+];
+export const LAB_UNNAMED = "Cette couleur n’a pas de nom. Comment l’appellerais-tu ?";
+export const labStep = (found) => LAB_STEPS.find((s) => s.finds.filter((c) => found.includes(c)).length < s.need);
+/** Deux peintures disponibles qui donnent une couleur encore cachée de l'étape. */
+export const labHint = (found) => {
+  const pots = [...BASE, ...SECONDARY.filter((c) => found.includes(c))];
+  const step = labStep(found);
+  return step && allMixes.find(([a, b, r]) => step.finds.includes(r) && !found.includes(r) && pots.includes(a) && pots.includes(b));
+};
+export const recipeOf = (color) => allMixes.find((m) => m[2] === color)?.slice(0, 2);
+export const labTexts = [
+  ...LAB_STEPS.flatMap((s) => [s.goal, s.rule]), LAB_UNNAMED, ...BASE, ...SECONDARY,
+  ...allMixes.flatMap(([a, b]) => [mixSentence(a, b)]),
+];
 const paint = (name) => ({ value: name, label: name, color: PAINTS[name], say: name });
 const things = {
   orange: ["une carotte", "🥕"], vert: ["une grenouille", "🐸"], violet: ["du raisin", "🍇"], rose: ["un cochon", "🐷"], gris: ["un éléphant", "🐘"],
@@ -499,14 +543,14 @@ const results = MIXES.map((m) => m[2]);
 for (const [a, b, result, level] of MIXES) {
   const [thing, symbol] = things[result];
   const wrong = (seed, list = results) => mixed(list.filter((c) => c !== result && c !== a && c !== b && !c.startsWith(result) && !result.startsWith(c)), seed).slice(0, 2);
-  const common = { mix: [a, b], result, feedback: `${a} + ${b} = ${result}`, sayFeedback: [`${a} et ${b}, cela donne ${result}.`] };
+  const common = { mix: [a, b], result, feedback: `${a} + ${b} = ${result}`, sayFeedback: [mixSentence(a, b)] };
   const offline = `Avec un adulte, mélange un peu de peinture : ${a} et ${b}. Que se passe-t-il si tu mets plus de ${a} ?`;
   const goal = "Arts plastiques : mélanger les couleurs";
   make("disque", `${a}-${b}`, "couleurs", "arts", "Le disque magique", "Quelle couleur va apparaître quand le disque tourne ?", level, goal, {
     ...common, kind: "match", target: result, choices: mixed([result, ...wrong(`d${a}${b}`)], `dd${a}${b}`).map(paint),
     demo: "Imagine que tu mélanges ces deux peintures avec un pinceau. Choisis une couleur, puis le disque te montrera.", offline,
   });
-  const partners = Object.keys(PAINTS).slice(0, 5).filter((c) => c !== a && c !== b);
+  const partners = BASE.filter((c) => c !== a && c !== b);
   make("pot", `${a}-${b}`, "couleurs", "arts", "Le pot qui manque", `Idriss a déjà ${some(a)}. Que doit-il ajouter pour faire ${some(result)} ?`, level, goal, {
     ...common, kind: "match", ami: "Idriss", mix: [a, b], hideSecond: true, target: b,
     // Une autre couleur donnerait un autre résultat : une seule bonne réponse.
@@ -515,7 +559,8 @@ for (const [a, b, result, level] of MIXES) {
   });
   make("recette", result, "couleurs", "arts", "La recette de couleur", `Taha veut peindre ${thing}. Quelles deux couleurs mélange-t-il pour faire ${some(result)} ?`, level, goal, {
     ...common, kind: "paint", ami: "Taha", symbol, target: [a, b].sort().join("+"),
-    paints: mixed([...new Set([a, b, "rouge", "jaune", "bleu", "blanc", ...(level > 1 ? ["noir"] : [])])], `r${result}`),
+    // Toujours dans le même ordre : les couleurs de base d'abord. Une seule recette possible parmi elles.
+    paints: [...new Set([...BASE, a, b])].filter((c) => c === a || c === b || ![a, b].some((d) => mixOf(c, d) === result)),
     demo: "Pose deux couleurs sur le disque et fais-le tourner. Si ce n’est pas la bonne, essaie un autre mélange !", offline,
   });
   make("nom", result, "couleurs", "lecture", "Je lis les couleurs", "Lis le mot. Quelle est cette couleur ?", level, "Lecture : lire les noms des couleurs", {
@@ -531,6 +576,13 @@ for (const [a, b, result, level] of MIXES) {
     demo: "Fais tourner le disque pour voir la couleur, puis cherche l’image qui lui ressemble.", offline,
   });
 }
+
+// L'ordre logique : les mélanges des trois couleurs de base, puis blanc et noir, puis les mélanges de mélanges.
+const colorOf = ({ hands: h }) => (h.theme === "couleurs" ? h.result || h.target : null);
+const colorStage = (color) => {
+  if (!color || SECONDARY.includes(color)) return 0;
+  return recipeOf(color).some((c) => SECONDARY.includes(c)) ? 2 : 1;
+};
 
 /* ---------- Le parcours du jour ---------- */
 export const THEMES = ["compter", "lettres", "observer", "couleurs"];
@@ -555,7 +607,10 @@ export function adventurePlan(day, level, bank, history = []) {
   const last = new Map();
   for (const { id, day: seen, hard } of [...history].sort((a, b) => a.day.localeCompare(b.day)))
     if (seen < day) last.set(id, { age: n - Math.floor(Date.parse(seen) / DAY), hard });
-  const ids = [], words = new Set(), categories = new Set();
+  const ids = [], words = new Set(), categories = new Set(), colors = [];
+  const byId = new Map(bank.map((q) => [q.id, q]));
+  const met = new Set([...last.keys()].map((id) => byId.get(id)).filter(Boolean).map(colorOf));
+  const readyForMore = SECONDARY.every((c) => met.has(c));
   const choose = (list, seed, salt) => {
     let best, bestScore = -Infinity;
     for (const q of list) {
@@ -567,12 +622,16 @@ export function adventurePlan(day, level, bank, history = []) {
       if (q.hands.palier === level) score += hash(`${seed}p${salt}`) % (salt.startsWith("lettres") ? 2 : 3) ? 40 : -10;
       if (salt.startsWith("lettres") && words.has(word)) score -= 200;
       if (q.hands.category && categories.has(q.hands.category)) score -= 200;
+      const color = colorOf(q);
+      if (!readyForMore) score -= 150 * colorStage(color);
+      if (color) score -= 60 * colors.filter((c) => c === color).length;
       score += (hash(`${seed}${q.id}`) % 1000) / 40;
       if (score > bestScore) [best, bestScore] = [q, score];
     }
     ids.push(best.id);
     words.add(best.hands.say || best.hands.target);
     if (best.hands.category) categories.add(best.hands.category);
+    colors.push(colorOf(best));
   };
   const usable = bank.filter((q) => q.hands.palier <= level);
   for (const theme of THEMES)

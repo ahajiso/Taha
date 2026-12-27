@@ -146,7 +146,7 @@ export function GentleHome({
         </div>
       </section>
       <button className="lab-open" onClick={() => { unlockVoice(); setLab(true); }}>
-        🎨 Le labo des couleurs : mélange librement
+        🎨 Le labo des couleurs : fabrique toutes les couleurs
       </button>
       {lab && <ColorLab onClose={() => setLab(false)} />}
       {busy && (

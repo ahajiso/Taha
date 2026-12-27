@@ -4,7 +4,7 @@ import { DAILY_ID } from "./daily.js";
 import { Buddy, Confetti, playSound, cheer, retry, isMuted } from "./fun.jsx";
 import { say, hush, ISLAND_DONE, syllable } from "./voix.js";
 import { PAINTS, mixOf, some } from "./aventures.js";
-import { BeadTray, Brick, Bricks, Clock, Counters, Coins, ColoredWord, Disc, Sentence, SPIN_TIME, TenBars, TensBoard, Train } from "./materiel.jsx";
+import { BeadTray, Brick, Bricks, Clock, Counters, Coins, ColoredWord, Disc, PaintShelf, Sentence, SPIN_TIME, TenBars, TensBoard, Train } from "./materiel.jsx";
 
 const readQuestion = (q) => [q.hands.sayPrompt || q.prompt, q.hands.say, q.hands.sayMore];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -334,21 +334,13 @@ function Step({ q, saving, onSuccess }) {
             </>
           )}
           {h.kind === "paint" && (
-            <div className="paint-pots">
-              {h.paints.map((name) => (
-                <button key={name} aria-label={`Peinture ${name}`} aria-pressed={pots.includes(name)}
-                  className={reveal && h.mix.includes(name) ? "answer-glow" : ""} disabled={spinning}
-                  onClick={() => {
-                    touch();
-                    say(name);
-                    setDisc({ turns: 0, colors: null });
-                    setPots((old) => (old.includes(name) ? old.filter((p) => p !== name) : [...old, name].slice(-2)));
-                  }}>
-                  <i className="paint-pot" style={{ background: PAINTS[name] }} />
-                  <strong>{name}</strong>
-                </button>
-              ))}
-            </div>
+            <PaintShelf paints={h.paints} chosen={pots} disabled={spinning} glow={reveal ? h.mix : []}
+              onPick={(name) => {
+                touch();
+                say(name);
+                setDisc({ turns: 0, colors: null });
+                setPots((old) => (old.includes(name) ? old.filter((p) => p !== name) : [...old, name].slice(-2)));
+              }} />
           )}
           {h.kind === "trace" && <TraceArea word={h.target} onTraced={setTraced} />}
           {message && <p className="self-check" role="status">{message}</p>}
