@@ -174,11 +174,39 @@ test("adventure questions have one right answer and never show it in the questio
   }
 });
 
+test("colours start from the base paints, then the secondary ones, then white and black", async () => {
+  const { adventureQuestions, BASE, SECONDARY, LAB_STEPS, labStep, labHint, mixOf } = await import("../src/aventures.js");
+  const { createJourneyPlan } = await import("../src/foundations.js");
+  const byId = new Map(adventureQuestions.map((q) => [q.id, q]));
+  const colors = (plan) => plan.questionIds.map((id) => byId.get(id)?.hands).filter((h) => h?.theme === "couleurs").map((h) => h.result || h.target);
+  for (const level of [1, 2, 3]) {
+    const first = createJourneyPlan("2026-12-27", level);
+    // « recherche » a pour réponse un objet, mais garde sa couleur dans « result ».
+    assert.deepEqual([...new Set(colors(first))].sort(), [...SECONDARY].sort());
+    const attempts = first.questionIds.map((q) => done(first, q));
+    assert.ok(colors(createJourneyPlan("2026-12-28", level, attempts)).some((c) => !SECONDARY.includes(c)));
+  }
+  for (const q of adventureQuestions.filter((x) => x.hands.kind === "paint"))
+    assert.deepEqual(q.hands.paints.slice(0, 3), BASE.slice(0, 3), q.id);
+  // En suivant les indices, chaque étape du labo se termine, dans l'ordre.
+  const found = [], steps = [];
+  while (labStep(found)) {
+    const step = LAB_STEPS.indexOf(labStep(found));
+    const [a, b, result] = labHint(found);
+    assert.ok([a, b].every((c) => BASE.includes(c) || found.includes(c)) && mixOf(a, b) === result);
+    found.push(result);
+    steps.push(step);
+  }
+  assert.deepEqual([...new Set(steps)], [0, 1, 2, 3]);
+  assert.deepEqual(found.slice(0, 3).sort(), [...SECONDARY].sort());
+});
+
 test("every sentence of the current journeys has its recording", async () => {
   const { existsSync, statSync } = await import("node:fs");
   const { journeyBank } = await import("../src/foundations.js");
+  const { labTexts } = await import("../src/aventures.js");
   const { voiceFile, voiceTexts, CHEERS, RETRY, ISLAND_DONE } = await import("../src/voix.js");
-  const texts = [...new Set([...CHEERS, ...RETRY, ISLAND_DONE, ...journeyBank.flatMap(voiceTexts)])];
+  const texts = [...new Set([...CHEERS, ...RETRY, ISLAND_DONE, ...labTexts, ...journeyBank.flatMap(voiceTexts)])];
   assert.equal(new Set(texts.map(voiceFile)).size, texts.length, "collision de noms de fichiers");
   const missing = texts.filter((t) => {
     const file = new URL(`../public/voix/${voiceFile(t)}.mp3`, import.meta.url);

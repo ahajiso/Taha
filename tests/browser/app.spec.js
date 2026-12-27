@@ -621,15 +621,40 @@ test("the question is read from a recording before any answer appears", async ({
   await dialog.getByRole("button", { name: "Je suis prêt à répondre" }).click();
   await expect(dialog.locator(".answer-area")).toBeVisible();
 });
-test("the free color lab spins two paints into their mixture", async ({ page }) => {
+test("the color lab starts with the base paints and lets the child discover the others", async ({ page }) => {
   await muteVoice(page);
   await page.goto("/");
   await page.getByRole("button", { name: /Le labo des couleurs/ }).click();
   const lab = page.getByRole("dialog");
-  await lab.getByRole("button", { name: "Peinture bleu", exact: true }).click();
-  await lab.getByRole("button", { name: "Peinture jaune", exact: true }).click();
-  await lab.getByRole("button", { name: /Fais tourner/ }).click();
-  await expect(lab.getByRole("status")).toHaveText("bleu + jaune = vert", { timeout: 8000 });
+  const paints = lab.locator(".paint-shelf button");
+  const shot = (name) => page.screenshot({ path: `test-results/labo-${name}-${test.info().project.name}.png` });
+  const mix = async (a, b, result) => {
+    for (const name of [a, b]) await lab.getByRole("button", { name: `Peinture ${name}`, exact: true }).click();
+    await lab.getByRole("button", { name: /Fais tourner/ }).click();
+    await expect(lab.locator(".disc")).toBeInViewport({ ratio: 0.95 });
+    await expect(lab.getByRole("status")).toHaveText(`${a} + ${b} = ${result}`, { timeout: 8000 });
+  };
+  await expect(paints).toHaveText(["rouge", "jaune", "bleu", "blanc", "noir"]);
+  await expect(lab.locator(".paint-shelf .paint-hidden")).toHaveCount(3);
+  await shot("1");
+  await lab.getByRole("button", { name: "💡 Un indice" }).click();
+  await expect(lab.locator(".answer-glow")).toHaveCount(2);
+  await mix("bleu", "jaune", "vert");
+  await expect(paints).toHaveCount(6);
+  await mix("rouge", "jaune", "orange");
+  await mix("bleu", "rouge", "violet");
+  await expect(lab.locator(".lab-rule")).toContainText("trois couleurs de base");
+  await expect(lab.getByRole("heading")).toContainText("Que fait le blanc");
+  await mix("blanc", "rouge", "rose");
+  await expect(lab.getByRole("group", { name: "Mes découvertes" })).toContainText("rose");
+  await shot("2");
+  expect(await lab.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // Les découvertes sont gardées, et on peut recommencer.
+  await lab.getByRole("button", { name: "Fermer le labo" }).click();
+  await page.getByRole("button", { name: /Le labo des couleurs/ }).click();
+  await expect(paints).toHaveCount(8);
+  await lab.getByRole("button", { name: /Tout recommencer/ }).click();
+  await expect(paints).toHaveCount(5);
 });
 test("parent selects a shared level without automatic promotion", async ({
   page,
