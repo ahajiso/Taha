@@ -26,7 +26,7 @@ export function ObjectPicture({ object, className = "" }) {
 }
 
 /** Sur l'accueil : l'objet à construire et les briques déjà gagnées. */
-export function DayObject({ boxes, late, onBuild }) {
+export function DayObject({ boxes, late, onBuild, onPlay, busy }) {
   const box = boxes.find((b) => !b.built);
   const second = box && box !== boxes[0];
   return (
@@ -46,6 +46,7 @@ export function DayObject({ boxes, late, onBuild }) {
                   <strong>{box.bricks.length} / {box.object.pieces.length} briques</strong>
                   {" · "}encore {box.missing} défi{box.missing > 1 ? "s" : ""}
                 </p>
+                {onPlay && <button className="build-open play-open" disabled={busy} onClick={onPlay}>Gagner des briques</button>}
                 {box.bricks.length > 0 && <LooseBricks pieces={box.bricks} />}
               </>
             )}

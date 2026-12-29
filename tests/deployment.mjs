@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { answerActivity } from "./lib/activities.js";
 import { giveAnswer, muteVoice } from "./lib/foundation.js";
+import { dayBefore } from "../src/constructions.js";
+import { createJourneyPlan, journeyThemePlan } from "../src/foundations.js";
 import { spawnSync } from "node:child_process";
 import {
   mkdtemp,
@@ -469,6 +471,15 @@ try {
     tries: 0,
     helped: false,
   });
+  // Une étape jouée un jour où le Mac était injoignable : le carnet n'a aucun parcours pour ce jour-là.
+  const awayDay = dayBefore(simple.body.plan.day);
+  const awayQuestion = dailyMission(journeyThemePlan(createJourneyPlan(awayDay, 1, []), "compter")).questions[0];
+  const away = await api("attempts", "POST", { attempt: {
+    ...manipulation, id: crypto.randomUUID(), day: awayDay, questionIds: [awayQuestion.id],
+    responses: [JSON.stringify({ value: awayQuestion.hands.target, tries: 0, helped: false })],
+  } });
+  assert.equal(away.status, 200);
+  assert.ok(away.body.progress.dailyPlans.some((p) => p.day === awayDay && p.questionIds.includes(awayQuestion.id)));
   const built = { construction: { day: simple.body.plan.day, object: "fusee" } };
   assert.equal((await api("constructions", "POST", built)).status, 200);
   assert.deepEqual((await api("constructions", "POST", built)).body.progress.constructions, [built.construction]);

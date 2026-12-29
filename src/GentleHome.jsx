@@ -66,6 +66,12 @@ export function GentleHome({
       : box.bricks.length
         ? `Déjà ${box.bricks.length} briques ! Encore ${box.missing} défi${box.missing > 1 ? "s" : ""} pour remplir la boîte.`
         : "Choisis une île ! Chaque défi te donne des briques à assembler.";
+  const open = (theme) => {
+    unlockVoice();
+    playSound("tap");
+    onOpen(theme);
+  };
+  const nextIsland = Object.keys(ISLANDS).find((theme) => counts[theme] < 6);
   const build = (b) => {
     unlockVoice();
     playSound("tap");
@@ -103,17 +109,14 @@ export function GentleHome({
         <p className="buddies-bubble">{hello}</p>
         <h1>Où partons-nous aujourd’hui ?</h1>
       </section>
-      <DayObject boxes={boxes} late={late} onBuild={build} />
+      <DayObject boxes={boxes} late={late} onBuild={build} busy={busy}
+        onPlay={nextIsland && (() => open(nextIsland))} />
       <div className="gentle-choices">
         {Object.entries(ISLANDS).map(([theme, island], i) => (
           <button
             key={theme}
             disabled={busy}
-            onClick={() => {
-              unlockVoice();
-              playSound("tap");
-              onOpen(theme);
-            }}
+            onClick={() => open(theme)}
             className={`gentle-choice island-card choice-${i} ${counts[theme] >= 6 ? "island-done" : ""}`}
             style={{ "--island": island.color }}
           >
@@ -155,14 +158,9 @@ export function GentleHome({
         🎨 Le labo des couleurs : fabrique toutes les couleurs
       </button>
       {lab && <ColorLab onClose={() => setLab(false)} />}
-      {busy && (
-        <p className="gentle-message" role="status">
-          Le bateau arrive sur l’île…
-        </p>
-      )}
       {status === "offline" && (
         <p className="gentle-message" role="alert">
-          Le carnet se reconnecte.{" "}
+          Le carnet se reconnecte. Tu peux jouer ; un adulte peut vérifier que Tailscale est activé.{" "}
           {pendingCount
             ? "Un atelier attend d’être enregistré. Garde cet appareil."
             : ""}
@@ -173,9 +171,9 @@ export function GentleHome({
           {warning}
         </p>
       )}
-      {notice && (
-        <p className="gentle-message" role="alert">
-          {notice}
+      {(busy || notice) && (
+        <p className="gentle-message home-toast" role={busy ? "status" : "alert"}>
+          {busy ? "Le bateau arrive sur l’île…" : notice}
         </p>
       )}
       <footer>
