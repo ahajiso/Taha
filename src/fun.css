@@ -337,6 +337,12 @@
 .share-row { display: flex; justify-content: center; gap: 10px; margin: 12px 0 4px; }
 .share-row div { flex: 1; max-width: 170px; min-height: 78px; padding: 8px; border: 2px dashed #cfdacb; border-radius: 12px; background: #fff; color: #48604d; }
 .share-row span { display: block; font-size: 25px; overflow-wrap: anywhere; }
+/* Les prénoms choisis par la famille peuvent être longs. */
+.buddies .mascot { flex: 0 1 120px; min-width: 0; }
+.buddies .buddy { max-width: 100%; }
+.buddy small, .counter-row strong, .share-row strong { max-width: 100%; overflow-wrap: anywhere; line-height: 1.15; }
+.counter-row strong { flex-shrink: 0; }
+.share-row div { min-width: 0; }
 @media (max-width: 700px) {
   .counter { width: 42px; height: 42px; font-size: 24px; }
   .counter-row strong { width: 38px; font-size: 13px; }
@@ -416,10 +422,3 @@
 @media (prefers-reduced-motion: reduce) {
   .build-open, .lego-placed, .won-bricks .loose-bricks, .build-done .build-board { animation: none; }
 }
-
-/* Les prénoms choisis par la famille peuvent être longs. */
-.buddies .mascot { flex: 0 1 120px; min-width: 0; }
-.buddies .buddy { max-width: 100%; }
-.buddy small, .counter-row strong, .share-row strong { max-width: 100%; overflow-wrap: anywhere; line-height: 1.15; }
-.counter-row strong { flex-shrink: 0; }
-.share-row div { min-width: 0; }
