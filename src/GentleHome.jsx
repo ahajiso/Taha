@@ -11,6 +11,7 @@ import {
   earnedStickers,
 } from "./fun.jsx";
 import { FRIENDS } from "./aventures.js";
+import { PeopleProvider, peopleOf } from "./prenoms.js";
 import { hush, unlockVoice } from "./voix.js";
 import { DayObject, Shelf } from "./construction.jsx";
 import { dayBefore, dayBoxes } from "./constructions.js";
@@ -72,6 +73,7 @@ export function GentleHome({
     onBuild(b);
   };
   return (
+    <PeopleProvider value={peopleOf(progress)}>
     <main className="gentle-home island-home">
       <header>
         <span className="gentle-brand">🌱 les petits explorateurs</span>
@@ -186,5 +188,6 @@ export function GentleHome({
       </footer>
       {children}
     </main>
+    </PeopleProvider>
   );
 }

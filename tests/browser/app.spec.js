@@ -1,4 +1,4 @@
-import { createJourneyPlan, journeyThemePlan } from "../../src/foundations.js";
+import { createJourneyPlan, foundationQuestions, journeyThemePlan } from "../../src/foundations.js";
 import { answerActivity } from "../lib/activities.js";
 import { giveAnswer, muteVoice, wrongAnswer } from "../lib/foundation.js";
 import { voiceFile } from "../../src/voix.js";
@@ -57,7 +57,7 @@ test.beforeEach(async ({ page }) => {
       revision++;
     }
     if (req.method() === "PATCH" && path === "/api/profile") {
-      progress.name = body.name;
+      progress = { ...progress, ...body };
       revision++;
     }
     if (req.method() === "PUT") {
@@ -785,4 +785,52 @@ test("challenges give bricks, and the full box is assembled into the object of t
   await expect(page.locator(".shelf .lego-board")).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test("the parent chooses the names used in the stories", async ({ page }) => {
+  await muteVoice(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Espace parent", exact: true }).click();
+  const field = (label) => page.getByLabel(`Prénom : ${label}`);
+  await field("L’enfant").fill("Noé");
+  await field("Premier copain ou copine").fill("noé");
+  await field("Second copain ou copine").fill("Lina");
+  const save = page.getByRole("button", { name: "Enregistrer les prénoms" });
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("trois prénoms différents");
+  await field("Premier copain ou copine").fill("Alice");
+  await page.locator(".names-form fieldset").nth(1).getByLabel("elle").check();
+  await page.locator(".names-form fieldset").nth(2).getByLabel("elle").check();
+  await save.click();
+  await expect(page.getByText("Les prénoms sont enregistrés.")).toBeVisible();
+  await page.locator(".names-form").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `test-results/prenoms-parent-${test.info().project.name}.png` });
+  await page.reload();
+  await expect(page.locator(".gentle-welcome")).toContainText("Bonjour Noé");
+  await expect(page.locator(".buddies small")).toHaveText(["Noé", "Alice", "Lina"]);
+  await page.screenshot({ path: `test-results/prenoms-accueil-${test.info().project.name}.png` });
+});
+
+test("chosen names appear in the exercises, and the device voice reads those sentences", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.spoken = [];
+    window.speechSynthesis.speak = (u) => { window.spoken.push(u.text); setTimeout(() => u.onend?.()); };
+  });
+  const files = [];
+  page.on("request", (r) => r.url().includes("/voix/") && files.push(r.url()));
+  const ids = ["base-v7-partage-2-3", "base-v7-ecart-10-6", "base-v7-phrase-idriss-mange-un-croissant-et-taha-mange-du-raisin"];
+  const known = ids.map((id) => foundationQuestions.find((q) => q.id.replace("histoire-", "") === id));
+  const full = createJourneyPlan(dayKey(), 1, []);
+  const progress = { version: 1, name: "Noé", friends: [{ name: "Alice", feminine: true }, { name: "Lina", feminine: true }], attempts: [] };
+  for (const q of known) {
+    const plan = { ...full, questionIds: [q.id] };
+    await page.route("**/api/**", (route) => route.fulfill({ json: { progress, revision: 1, plan } }));
+    await page.goto("/");
+    await page.locator(".island-card").first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator("h2")).not.toContainText(/Taha|Enzo|Idriss/);
+    await expect.poll(() => page.evaluate(() => window.spoken[0])).toMatch(/Noé|Alice|Lina/);
+    await page.screenshot({ path: `test-results/prenoms-${q.hands.format}-${q.hands.counters?.scene || "lire"}-${test.info().project.name}.png` });
+    expect(files.filter((f) => f.includes(voiceFile(q.hands.sayPrompt || q.prompt)))).toEqual([]);
+  }
 });

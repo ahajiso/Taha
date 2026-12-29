@@ -230,8 +230,8 @@ export function useProgress() {
   const setFoundationLevel = async (level) => {
     accept(await request("learning-level", "PATCH", { level }));
   };
-  const rename = async (name) => {
-    accept(await request("profile", "PATCH", { name }));
+  const rename = async (names) => {
+    accept(await request("profile", "PATCH", names));
     setStatus("saved");
   };
   const replace = async (data, expectedRevision) => {

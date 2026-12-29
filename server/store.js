@@ -239,9 +239,15 @@ export async function createStore() {
         foundationLevel: level,
       }));
     },
-    rename(name) {
-      const clean = validateProgress({ ...emptyProgress(), name }).name;
-      return change(({ progress }) => ({ ...progress, name: clean }));
+    /** Le prénom de l'enfant ; ceux des copains et les accords ne changent que s'ils sont envoyés. */
+    rename({ name, feminine, friends }) {
+      const { version, attempts, ...clean } = validateProgress({
+        ...emptyProgress(),
+        name,
+        feminine,
+        friends,
+      });
+      return change(({ progress }) => ({ ...progress, ...clean }));
     },
     replace(progress, revision) {
       const clean = validateProgress(progress);

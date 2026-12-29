@@ -1,6 +1,7 @@
 // Le matériel des exercices : briques, disque de couleurs, horloge, monnaie, train.
 import React, { useState } from "react";
 import { BASE, PAINTS, PRIMARY, mixOf, recipeOf } from "./aventures.js";
+import { usePeople } from "./prenoms.js";
 
 const BRICK_COLORS = ["#d8463c", "#2f7fd0", "#f2b921", "#3f9d55", "#8a5cc0", "#ef8330"];
 const DARK_TEXT = new Set(["#f2b921"]);
@@ -36,11 +37,14 @@ export function ColoredWord({ parts, onSay }) {
   );
 }
 export function Sentence({ text, onRead }) {
+  // Un prénom choisi par la famille n'est pas découpé en syllabes : il garde une couleur neutre.
+  const names = new Set(usePeople().flatMap((p) => p.name.split(" ")));
+  const whole = (word) => names.has(word.replace(/^[dq]u?[’']|[.,!?]+$/g, ""));
   return (
     <button className="colored-sentence" onClick={onRead} aria-label="Écouter la phrase">
       {text.split(" ").map((word, w) => (
         <span className="sentence-word" key={w}>
-          {word.split("·").map((p, i) => <b key={i} className={`tone-${i % 2}`}>{p}</b>)}
+          {whole(word) ? <b>{word}</b> : word.split("·").map((p, i) => <b key={i} className={`tone-${i % 2}`}>{p}</b>)}
         </span>
       ))}
     </button>
@@ -159,6 +163,7 @@ export function TenBars({ count }) {
 
 /* Des objets à toucher pour compter. Ils montrent l'histoire, jamais le résultat. */
 export function Counters({ a, b, operation, scene, symbol }) {
+  const people = usePeople();
   const [touched, setTouched] = useState([]);
   const toggle = (key) => setTouched((old) => (old.includes(key) ? old.filter((k) => k !== key) : [...old, key]));
   const picture = scene === "autobus" || scene === "cachette" ? "🧒" : scene === "calcul" ? "🧱" : symbol;
@@ -178,7 +183,7 @@ export function Counters({ a, b, operation, scene, symbol }) {
     </span>
   );
   if (operation === "partage") {
-    const names = b === 3 ? ["Taha", "Enzo", "Idriss"] : ["Enzo", "Idriss"];
+    const names = people.slice(b === 3 ? 0 : 1).map((p) => p.name);
     const given = touched.length;
     return (
       <div className="counters">
@@ -200,8 +205,8 @@ export function Counters({ a, b, operation, scene, symbol }) {
   if (scene === "ecart")
     return (
       <div className="counters">
-        <div className="counter-row"><strong>Taha</strong>{group(a, "a", "in-line")}</div>
-        <div className="counter-row"><strong>Enzo</strong>{group(b, "b", "in-line")}</div>
+        <div className="counter-row"><strong>{people[0].name}</strong>{group(a, "a", "in-line")}</div>
+        <div className="counter-row"><strong>{people[1].name}</strong>{group(b, "b", "in-line")}</div>
         <p className="tiny-guide">Compare les deux lignes. Touche pour compter.</p>
       </div>
     );

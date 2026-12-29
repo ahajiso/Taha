@@ -130,7 +130,29 @@ export function validateProgress(value) {
     ![1, 2, 3].includes(value.foundationLevel)
   )
     throw new Error("Cette sauvegarde contient un palier invalide.");
+  const validPerson = (p) =>
+    typeof p?.name === "string" &&
+    p.name.trim() &&
+    p.name.length <= 40 &&
+    typeof p.feminine === "boolean";
+  if (
+    (value.feminine !== undefined && typeof value.feminine !== "boolean") ||
+    (value.friends !== undefined &&
+      (!Array.isArray(value.friends) ||
+        value.friends.length !== 2 ||
+        !value.friends.every(validPerson)))
+  )
+    throw new Error("Cette sauvegarde contient un prénom invalide.");
   return {
+    ...(value.feminine !== undefined ? { feminine: value.feminine } : {}),
+    ...(value.friends !== undefined
+      ? {
+          friends: value.friends.map((p) => ({
+            name: p.name.trim(),
+            feminine: p.feminine,
+          })),
+        }
+      : {}),
     ...(value.foundationLevel !== undefined
       ? { foundationLevel: value.foundationLevel }
       : {}),
