@@ -1,5 +1,6 @@
 // La voix de l'appli : des phrases enregistrées à l'avance (public/voix), et la voix du
 // navigateur en secours pour les textes qui n'ont pas d'enregistrement.
+import { isRenamed } from "./prenoms.js";
 export function voiceFile(text) {
   // Deux FNV-1a : assez pour nommer quelques milliers de fichiers sans collision (vérifié par les tests).
   let a = 2166136261, b = 5381;
@@ -74,6 +75,10 @@ export async function say(texts) {
   const mine = turn;
   for (const text of [texts].flat().filter(Boolean)) {
     if (mine !== turn) return;
+    if (isRenamed(text)) {
+      await readAloud(text);
+      continue;
+    }
     try {
       await playFile(text);
     } catch {

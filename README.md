@@ -82,7 +82,7 @@ Les anciens résultats et exports restent compatibles. Chaque nouvelle session e
 - Lecture vocale selon les voix disponibles dans le navigateur et le système.
 - De 1 à 3 étoiles par mission et quatre badges. Rejouer conserve le meilleur résultat sans multiplier les étoiles.
 - Espace parent : sessions, notions abordées, meilleurs résultats et historique.
-- Prénom partagé et modifiable ; exports JSON et imports validés avec confirmation.
+- Prénoms de l’enfant et de ses deux copains modifiables dans l’espace parent, avec l’accord « il » ou « elle » ; exports JSON et imports validés avec confirmation.
 - Interface adaptée aux petits écrans et au clavier, avec boîtes de dialogue natives.
 - Parcours du CP au CM2 ; le CP est disponible, les autres années restent à développer.
 
@@ -130,6 +130,7 @@ Les tests utilisent `/usr/bin/chromium` lorsqu’il est disponible. Ailleurs, in
 - `src/workshops.js`, `src/ActivityControls.jsx` et `src/responses.js` : problèmes, lecture active, écriture, modèles scientifiques et validation des réponses.
 - `src/aventures.js` : questions actuelles (syllabes, lecture, maths, monde, couleurs) et choix du parcours du jour.
 - `src/GentleSession.jsx`, `src/materiel.jsx` et `src/ColorLab.jsx` : exercices, briques, disque des couleurs.
+- `src/prenoms.js` : prénoms choisis par la famille, placés dans les textes au moment de l’affichage. Dans le code, les histoires gardent toujours Taha, Enzo et Idriss ; les phrases qui contiennent un autre prénom n’ont pas d’enregistrement et sont lues par la voix de l’appareil.
 - `src/voix.js` et `public/voix/` : voix enregistrées.
 - `src/installation.jsx` et `src/sw.js` : installation sur téléphone, copie hors ligne et mises à jour.
 - `public/icons/` : icônes, redessinées par `node scripts/icones.mjs` à partir du SVG.

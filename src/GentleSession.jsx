@@ -5,6 +5,7 @@ import { Buddy, Confetti, playSound, cheer, completedToday, retry, isMuted } fro
 import { LooseBricks } from "./construction.jsx";
 import { BOX_FULL, bricksWon, dayBoxes } from "./constructions.js";
 import { say, hush, ISLAND_DONE, syllable } from "./voix.js";
+import { questionWithNames, usePeople, withNames } from "./prenoms.js";
 import { PAINTS, mixOf, some } from "./aventures.js";
 import { BeadTray, Brick, Bricks, Clock, Counters, Coins, ColoredWord, Disc, PaintShelf, Sentence, SPIN_TIME, TenBars, TensBoard, Train } from "./materiel.jsx";
 
@@ -24,7 +25,8 @@ export function GentleSession({ mission, onFinish, onClose, onBuild, attempts = 
   const [saving, setSaving] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const dialog = useRef(null);
-  const q = mission.questions[index];
+  const people = usePeople();
+  const q = questionWithNames(mission.questions[index], people);
   const material = q.hands;
   const isLast = index === mission.questions.length - 1;
 
@@ -44,6 +46,7 @@ export function GentleSession({ mission, onFinish, onClose, onBuild, attempts = 
 
   const finish = async ({ value, tries, helped }) => {
     playSound(isLast ? "fanfare" : "success");
+    const praise = isLast ? ISLAND_DONE : withNames(cheer(index + tries), people);
     // Refaire un défi déjà réussi aujourd'hui ne redonne pas de briques.
     const before = completedToday(attempts, mission.day);
     const bricks = before.has(q.id) ? [] : bricksWon(mission.day, before.size);
@@ -62,9 +65,9 @@ export function GentleSession({ mission, onFinish, onClose, onBuild, attempts = 
       responses: [JSON.stringify({ value, tries, helped })],
     });
     setSaving(false);
-    setResult({ ...saved, bricks, box, toBuild: boxes.find((b) => b.ready && !b.built), cheer: isLast ? ISLAND_DONE : cheer(index + tries) });
+    setResult({ ...saved, bricks, box, toBuild: boxes.find((b) => b.ready && !b.built), cheer: praise });
     setStage("done");
-    if (!isMuted()) say([isLast ? ISLAND_DONE : cheer(index + tries), ...[material.sayFeedback].flat(), full && BOX_FULL]);
+    if (!isMuted()) say([praise, ...[material.sayFeedback].flat(), full && BOX_FULL]);
   };
   const goTo = (next) => {
     hush();

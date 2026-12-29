@@ -52,6 +52,7 @@ import { GentleHome } from "./GentleHome.jsx";
 import { GentleSession } from "./GentleSession.jsx";
 import { Builder } from "./construction.jsx";
 import { say, hush } from "./voix.js";
+import { MAX_NAME, peopleOf, questionWithNames, sameNames, withNames } from "./prenoms.js";
 import { useProgress } from "./useProgress.js";
 import { InstallPanel, askLogin, useAppUpdates } from "./installation.jsx";
 import {
@@ -276,6 +277,7 @@ function App() {
     return () => clearTimeout(timer);
   }, [notice]);
   const attempts = progress.attempts;
+  const people = peopleOf(progress);
   const completed = completedCount(attempts);
   const stars = totalStars(attempts);
   const badges = getBadges(attempts);
@@ -890,7 +892,7 @@ function App() {
                 <h2>Le point de départ de {progress.name}</h2>
                 <p>
                   Le palier ne change pas automatiquement. Observe ce qui est
-                  facile pour lui, puis choisis tranquillement.
+                  facile pour {people[0].feminine ? "elle" : "lui"}, puis choisis tranquillement.
                 </p>
                 <div className="parent-levels">
                   {[
@@ -938,6 +940,14 @@ function App() {
                   Parcours précédents (parent)
                 </button>
               </section>
+              <NamesPanel
+                key={JSON.stringify(people)}
+                people={people}
+                onSave={async ([child, ...friends]) => {
+                  await rename({ ...child, friends });
+                  setNotice("Les prénoms sont enregistrés.");
+                }}
+              />
               <InstallPanel />
               <div className="parent-intro">
                 <Sprout size={23} />
@@ -1060,7 +1070,7 @@ function App() {
                           dateStyle: "medium",
                         }).format(new Date(item.date))}
                       </span>
-                      <p>{item.q.prompt}</p>
+                      <p>{withNames(item.q.prompt, people)}</p>
                       <blockquote>{item.response}</blockquote>
                       {item.q.mode !== "creative" && (
                         <small>Modèle : {item.q.options[item.q.answer]}</small>
@@ -1198,12 +1208,6 @@ function App() {
                   >
                     <Upload size={17} /> Importer une sauvegarde
                   </button>
-                  <button
-                    className="text-button"
-                    onClick={() => setModal({ type: "name" })}
-                  >
-                    <Pencil size={15} /> Modifier le prénom
-                  </button>
                   <input
                     ref={importRef}
                     type="file"
@@ -1226,7 +1230,7 @@ function App() {
       {activeMission && (
         <Exercise
           mission={activeMission}
-          name={progress.name}
+          people={people}
           onClose={() => setActiveMission(null)}
           onFinish={saveAttempt}
         />
@@ -1250,7 +1254,9 @@ function App() {
               initialName={progress.name}
               onSave={async (name) => {
                 try {
-                  await rename(name);
+                  if (sameNames([{ name }, ...people.slice(1)]))
+                    throw new Error("Un copain porte déjà ce prénom.");
+                  await rename({ name });
                   setModal(null);
                 } catch (error) {
                   setModal((m) => ({ ...m, error: error.message }));
@@ -1482,7 +1488,81 @@ function NameForm({ initialName, onSave }) {
     </form>
   );
 }
-function Exercise({ mission, name, onClose, onFinish }) {
+function NamesPanel({ people, onSave }) {
+  const [names, setNames] = useState(people);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const change = (i, part) =>
+    setNames((old) => old.map((p, j) => (j === i ? { ...p, ...part } : p)));
+  const save = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const clean = names.map((p) => ({ ...p, name: p.name.trim() }));
+    if (clean.some((p) => !p.name)) return setError("Chaque personnage a besoin d’un prénom.");
+    if (sameNames(clean)) return setError("Choisissez trois prénoms différents, pour que les histoires restent claires.");
+    setBusy(true);
+    setError("");
+    try {
+      await onSave(clean);
+    } catch (problem) {
+      setError(problem.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel">
+      <h2>Les prénoms des histoires</h2>
+      <p>
+        L’enfant et ses deux copains apparaissent sur l’accueil et dans les
+        exercices, sur tous les appareils.
+      </p>
+      <form className="names-form" onSubmit={save}>
+        {["L’enfant", "Premier copain ou copine", "Second copain ou copine"].map(
+          (label, i) => (
+            <fieldset key={label}>
+              <legend>{label}</legend>
+              <input
+                className="text-input"
+                aria-label={`Prénom : ${label}`}
+                value={names[i].name}
+                maxLength={MAX_NAME}
+                autoComplete="off"
+                onChange={(e) => change(i, { name: e.target.value })}
+              />
+              <span className="names-accord">
+                {[["il", false], ["elle", true]].map(([word, feminine]) => (
+                  <label key={word}>
+                    <input
+                      type="radio"
+                      name={`accord-${i}`}
+                      checked={names[i].feminine === feminine}
+                      onChange={() => change(i, { feminine })}
+                    />{" "}
+                    {word}
+                  </label>
+                ))}
+              </span>
+            </fieldset>
+          ),
+        )}
+        {error && (
+          <p className="warning" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="button primary" type="submit" disabled={busy}>
+          Enregistrer les prénoms <Check size={17} />
+        </button>
+      </form>
+      <p className="small-note">
+        Les voix sont enregistrées avec Taha, Enzo et Idriss. Une phrase qui
+        contient un autre prénom est lue par la voix de l’appareil.
+      </p>
+    </section>
+  );
+}
+function Exercise({ mission, people, onClose, onFinish }) {
   const [answers, setAnswers] = useState([]);
   const [responses, setResponses] = useState([]);
   const [selectedResponse, setSelectedResponse] = useState(null);
@@ -1493,7 +1573,9 @@ function Exercise({ mission, name, onClose, onFinish }) {
   const [saved, setSaved] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const index = answers.length;
-  const question = mission.questions[index];
+  const question =
+    mission.questions[index] &&
+    questionWithNames(mission.questions[index], people);
   const heading = useRef(null);
   useEffect(() => {
     heading.current?.focus();
@@ -1580,7 +1662,7 @@ function Exercise({ mission, name, onClose, onFinish }) {
           </div>
           <span className="eyebrow">UNE NOUVELLE DÉCOUVERTE !</span>
           <h3 ref={heading} tabIndex={-1}>
-            Bravo pour tes efforts, {name} !
+            Bravo pour tes efforts, {people[0].name} !
           </h3>
           <Stars count={starsFor(result)} />
           {mission.questions.some((q) => q.mode === "creative") && (
@@ -1613,7 +1695,7 @@ function Exercise({ mission, name, onClose, onFinish }) {
                   <Sprout size={19} />
                 )}
                 <span>
-                  {q.explanation}
+                  {questionWithNames(q, people).explanation}
                   {result.responses?.[i] && (
                     <>
                       <br />

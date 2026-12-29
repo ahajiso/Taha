@@ -416,3 +416,10 @@
 @media (prefers-reduced-motion: reduce) {
   .build-open, .lego-placed, .won-bricks .loose-bricks, .build-done .build-board { animation: none; }
 }
+
+/* Les prénoms choisis par la famille peuvent être longs. */
+.buddies .mascot { flex: 0 1 120px; min-width: 0; }
+.buddies .buddy { max-width: 100%; }
+.buddy small, .counter-row strong, .share-row strong { max-width: 100%; overflow-wrap: anywhere; line-height: 1.15; }
+.counter-row strong { flex-shrink: 0; }
+.share-row div { min-width: 0; }

@@ -2,6 +2,7 @@
 import React, { useMemo } from "react";
 import { DAILY_ID } from "./daily.js";
 import { CHEERS, RETRY } from "./voix.js";
+import { personFor, usePeople } from "./prenoms.js";
 import { journeyThemePlan } from "./foundations.js";
 
 export const ISLANDS = {
@@ -63,18 +64,20 @@ export const retry = (seed = 0) => RETRY[Math.abs(seed) % RETRY.length];
 /* ---------- Les copains, en petits personnages de briques ---------- */
 const OUTFITS = { Taha: ["#3f9d55", "#2c7a40"], Enzo: ["#d8463c", "#a93029"], Idriss: ["#2f7fd0", "#205f9f"] };
 export function Buddy({ name = "Taha", message, mood = "calm", small = false, caption = false }) {
+  // « name » désigne le personnage d'origine ; la famille a pu lui donner un autre prénom.
   const [main, dark] = OUTFITS[name] || OUTFITS.Taha;
+  const shown = personFor(usePeople(), name).name;
   return (
     <div className={`mascot mascot-${mood} ${small ? "mascot-small" : ""}`}>
       <span className="buddy">
-        <svg viewBox="0 0 80 110" role="img" aria-label={name}>
+        <svg viewBox="0 0 80 110" role="img" aria-label={shown}>
           <rect x="20" y="82" width="18" height="24" rx="3" fill={dark} />
           <rect x="42" y="82" width="18" height="24" rx="3" fill={dark} />
           <path d="M24 50h32l8 34H16z" fill={main} />
           <circle cx="12" cy="76" r="6" fill="#ffd23f" />
           <circle cx="68" cy="76" r="6" fill="#ffd23f" />
           <path d="M22 54 12 72M58 54l10 18" stroke={main} strokeWidth="9" strokeLinecap="round" />
-          <text x="40" y="75" textAnchor="middle" fontSize="18" fontWeight="900" fill="#fff">{name[0]}</text>
+          <text x="40" y="75" textAnchor="middle" fontSize="18" fontWeight="900" fill="#fff">{[...shown][0].toLocaleUpperCase("fr")}</text>
           <rect x="22" y="16" width="36" height="34" rx="9" fill="#ffd23f" />
           <path d="M20 24q0-14 20-14t20 14z" fill={dark} />
           <rect x="54" y="20" width="16" height="5" rx="2.5" fill={dark} />
@@ -83,7 +86,7 @@ export function Buddy({ name = "Taha", message, mood = "calm", small = false, ca
           <circle cx="47" cy="32" r="3" fill="#3b2f10" />
           <path d={mood === "happy" ? "M31 38q9 11 18 0z" : "M32 39q8 6 16 0"} fill={mood === "happy" ? "#8d2f22" : "none"} stroke="#3b2f10" strokeWidth="2.4" strokeLinecap="round" />
         </svg>
-        {caption && <small>{name}</small>}
+        {caption && <small>{shown}</small>}
       </span>
       {message && <p className="mascot-bubble">{message}</p>}
     </div>

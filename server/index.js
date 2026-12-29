@@ -52,7 +52,7 @@ export async function createApp() {
       if (req.method === "POST" && path === "/api/constructions")
         return send(200, await store.addConstruction(body.construction));
       if (req.method === "PATCH" && path === "/api/profile")
-        return send(200, await store.rename(body.name));
+        return send(200, await store.rename(body));
       if (req.method === "PUT" && path === "/api/progress")
         return send(
           200,

@@ -757,3 +757,43 @@
     gap: 6px;
   }
 }
+.names-form {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 20px 0;
+}
+.names-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 15px;
+  border: 2px solid #e5e9da;
+  border-radius: 12px;
+}
+.names-form legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5f7050;
+}
+.names-form .text-input {
+  margin-bottom: 10px;
+}
+.names-accord {
+  display: flex;
+  gap: 22px;
+  font-size: 15px;
+}
+.names-accord label {
+  padding: 6px 0;
+}
+.names-form > p,
+.names-form > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+@media (max-width: 700px) {
+  .names-form {
+    grid-template-columns: 1fr;
+  }
+}
