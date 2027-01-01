@@ -197,6 +197,22 @@ test("the game is sent to a Chromecast from the setup screen", async ({ browser 
   await expect(phone.getByText("Envoyé.")).toBeVisible();
 });
 
+test("the game fills the TV, whatever page size the TV announces", async ({ browser }) => {
+  // Android TV et Google TV : 960 × 540 en double densité, avec un affichage de type mobile.
+  for (const [width, height, deviceScaleFactor, isMobile] of [[960, 540, 2, true], [960, 540, 4, true], [1280, 720, 1, false], [1280, 720, 1.5, true], [1920, 1080, 1, true], [1920, 1080, 1, false]]) {
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile, serviceWorkers: "block" });
+    const page = await context.newPage();
+    await muteVoice(page);
+    await page.goto(`${base}/tele`);
+    await expect(page.getByText("La partie va bientôt commencer")).toBeVisible();
+    expect(await page.evaluate(() => {
+      const r = document.querySelector(".tv-stage").getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height, innerWidth, innerHeight].map(Math.round);
+    }), `${width} × ${height}`).toEqual([0, 0, width, height, width, height]);
+    await context.close();
+  }
+});
+
 test("every construction fits on the TV and on the phone", async ({ browser }) => {
   const { tv, phone } = await openBoth(browser);
   const bad = [];

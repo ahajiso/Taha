@@ -304,18 +304,23 @@ async function refresh() {
 }
 function Tele() {
   const { online, game } = useTele(true, refresh);
-  const [scale, setScale] = useState(1);
+  const [box, setBox] = useState({ x: 0, y: 0, scale: 0 });
   useAwake();
   useVoice(game);
   useEffect(() => {
     // Un seul dessin de 1280 × 720, agrandi à la taille de l'écran : toutes les télés montrent la même chose.
-    const fit = () => setScale(Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT));
+    const fit = () => {
+      // La taille de la page, et non innerWidth, qui change quand le navigateur dézoome.
+      const { clientWidth: w, clientHeight: h } = document.documentElement;
+      const scale = Math.min(w / WIDTH, h / HEIGHT);
+      setBox({ x: (w - WIDTH * scale) / 2, y: (h - HEIGHT * scale) / 2, scale });
+    };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, []);
   return (
-    <div className="tv-stage" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
+    <div className="tv-stage" style={{ transform: `translate(${box.x}px, ${box.y}px) scale(${box.scale})` }}>
       {!game ? <Waiting online={online} /> : game.phase === "fin" ? <Over game={game} /> : game.phase === "construire" ? <Building game={game} /> : <Playing game={game} />}
       {online === false && game && <p className="tv-lost">La connexion revient…</p>}
       <SoundButton />

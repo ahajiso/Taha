@@ -1,7 +1,9 @@
 /* La télé : un dessin fixe de 1280 × 720, mis à l'échelle par tele.jsx. Des pixels partout,
    et rien de trop récent : certaines télés ont un navigateur ancien. */
 html, body { height: 100%; margin: 0; overflow: hidden; background: #dff1fb; }
-.tv-stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; overflow: hidden; box-sizing: border-box; color: #34483b;
+/* Une télé Android annonce une page de 960 × 540 : un dessin plus large la ferait dézoomer, donc il est coupé ici. */
+#tele { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+.tv-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 1280px; height: 720px; overflow: hidden; box-sizing: border-box; color: #34483b;
   background: linear-gradient(#dff1fb, #fdf8ec); font: 700 24px/1.3 "Nunito Variable", sans-serif; }
 .tv-stage * { box-sizing: border-box; }
 .tv-stage h1, .tv-stage h2, .tv-stage p { margin: 0; }
