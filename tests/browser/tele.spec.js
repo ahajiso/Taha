@@ -80,7 +80,7 @@ async function enter(phone, h, answer) {
 
 test("a whole game is played from the phone and followed on the TV", async ({ browser }) => {
   const { tv, phone, errors } = await openBoth(browser);
-  await expect(phone.getByText("La télé est prête.")).toBeVisible();
+  await expect(phone.getByText("Un écran est prêt.")).toBeVisible();
   await phone.getByLabel("Ajouter un prénom").fill("Léa");
   await phone.getByRole("button", { name: "Ajouter", exact: true }).click();
   await phone.getByRole("button", { name: "6 défis" }).click();
@@ -165,8 +165,9 @@ test("quick taps all reach the TV, and both screens recover the game after a rel
 });
 
 test("the game is sent to a Chromecast from the setup screen", async ({ browser }) => {
-  const { tv, phone } = await openBoth(browser);
-  await tv.close();
+  // Un écran déjà ouvert ailleurs, par exemple un onglet oublié, ne cache pas l'envoi.
+  const { phone } = await openBoth(browser);
+  await expect(phone.getByText("Un écran est prêt.")).toBeVisible();
   // Une fausse télé : le script de Google est remplacé par un récepteur qui note le message reçu.
   await phone.route("https://www.gstatic.com/**", (route) => route.fulfill({
     contentType: "text/javascript",
@@ -178,10 +179,10 @@ test("the game is sent to a Chromecast from the setup screen", async ({ browser 
   await phone.evaluate(() => { window.chrome ??= {}; window.refuse = "receiver_unavailable"; });
   const button = phone.getByRole("button", { name: "Envoyer à la télé" });
   await button.click();
-  await expect(phone.getByText("Télé introuvable")).toBeVisible();
+  await expect(phone.getByText("Aucune télé Chromecast")).toBeVisible();
   await phone.evaluate(() => { window.refuse = "cancel"; });
   await button.click();
-  await expect(phone.getByText("Télé introuvable")).toHaveCount(0);
+  await expect(phone.getByText("Aucune télé Chromecast")).toHaveCount(0);
   await expect(button).toBeEnabled();
   await phone.evaluate(() => { window.refuse = ""; });
   await button.click();
@@ -189,7 +190,11 @@ test("the game is sent to a Chromecast from the setup screen", async ({ browser 
   expect(await phone.evaluate(() => window.sent)).toMatchObject({ url: "http://192.168.1.20:8788/", force: true });
   const [screen] = await Promise.all([phone.waitForEvent("popup"), phone.getByRole("button", { name: "Ouvrir sur l’écran branché" }).click()]);
   await expect(screen.getByText("La partie va bientôt commencer")).toBeVisible();
-  await expect(phone.getByText("La télé est prête.")).toBeVisible();
+  await expect(phone.getByText("2 écrans sont prêts.")).toBeVisible();
+  await phone.getByRole("button", { name: "Commencer la partie" }).click();
+  await phone.getByRole("button", { name: "Envoyer à la télé" }).click();
+  await phone.locator(".rc-tv").getByRole("button", { name: "Envoyer à la télé" }).click();
+  await expect(phone.getByText("Envoyé.")).toBeVisible();
 });
 
 test("every construction fits on the TV and on the phone", async ({ browser }) => {

@@ -21,8 +21,8 @@ const load = () => {
 };
 const strings = (list) => Array.isArray(list) && list.every((x) => typeof x === "string");
 
-/** Tant qu'aucune télé ne suit la partie : l'envoyer, sans rien taper sur la télé. */
-function SendToTv({ adresse }) {
+/** Envoyer l'écran du jeu, sans rien taper sur la télé. Un écran déjà ouvert n'est pas forcément la télé : l'envoi reste possible. */
+function SendToTv({ adresse, tvs }) {
   const [state, setState] = useState("");
   const cast = async () => {
     setState("wait");
@@ -30,24 +30,27 @@ function SendToTv({ adresse }) {
       setState((await castTo(adresse)) ? "sent" : "");
     } catch (error) {
       console.warn("Chromecast", error);
-      setState("fail");
+      setState(error?.code === "receiver_unavailable" ? "none" : "fail");
     }
   };
   const open = async () => setState((await openOnScreen("/tele")) ? "opened" : "blocked");
   const computer = !/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
   const note = {
     sent: "Envoyé. Le jeu s’ouvre sur la télé dans quelques secondes.",
-    fail: "Télé introuvable ou sans réponse. Vérifiez que cet appareil et la télé sont sur le même Wi-Fi, puis réessayez.",
+    none: "Aucune télé Chromecast ou Google TV trouvée sur ce réseau.",
+    fail: "La télé n’a pas répondu. Vérifiez que cet appareil et la télé sont sur le même Wi-Fi, puis réessayez.",
     opened: "L’écran du jeu est ouvert. S’il n’est pas sur la télé, glissez sa fenêtre dessus.",
     blocked: "Le navigateur a bloqué la fenêtre. Autorisez-la, puis réessayez.",
   }[state];
   return (
-    <section className="rc-tv" aria-label="Connecter la télé">
+    <section className={`rc-tv ${tvs ? "rc-on" : ""}`} aria-label="Connecter la télé">
+      {tvs > 0 && <p role="status">📺 {tvs > 1 ? `${tvs} écrans sont prêts.` : "Un écran est prêt."} Rien sur la télé ? Envoyez-lui le jeu :</p>}
       <div className="rc-chips">
         {canCast() && adresse && <button className="rc-chip" disabled={state === "wait"} onClick={cast}>{state === "wait" ? "Recherche de la télé…" : "📺 Envoyer à la télé"}</button>}
         {computer && <button className="rc-chip" onClick={open}>🖥️ Ouvrir sur l’écran branché</button>}
       </div>
       {note && <p role="status">{note}</p>}
+      {["none", "fail"].includes(state) && computer && <p>Télé AirPlay (Apple TV, Samsung, LG…) : sur un Mac, ouvrez le Centre de contrôle, puis « Recopie de l’écran », et utilisez la télé comme écran séparé. Touchez ensuite « Ouvrir sur l’écran branché ».</p>}
       {!adresse ? <p>Pour envoyer le jeu à un Chromecast ou une Google TV, lancez une fois sur le Mac mini : <b>bash deploy/ouvrir-tele.sh</b></p>
         : <p>{!canCast() && "Pour envoyer le jeu sans fil, ouvrez cette page dans Chrome, sur un ordinateur ou un téléphone Android. "}Ou, dans le navigateur de la télé, ouvrez <b>{adresse.replace(/^http:\/\/|\/$/g, "")}</b>.</p>}
     </section>
@@ -83,7 +86,7 @@ function Setup({ tvs, adresse, level, online, onStart }) {
   return (
     <>
       <h1>Jouer ensemble sur la télé</h1>
-      {tvs ? <p className="rc-tv rc-on" role="status">📺 La télé est prête.</p> : <SendToTv adresse={adresse} />}
+      <SendToTv adresse={adresse} tvs={tvs} />
       <section>
         <h2>Qui joue ?</h2>
         <div className="rc-chips">
@@ -270,6 +273,7 @@ function Building({ game, send }) {
 export function Telecommande({ level, onClose }) {
   const { online, tvs, adresse, game, send } = useTele();
   const [ending, setEnding] = useState(false);
+  const [linking, setLinking] = useState(false);
   useAwake();
   const key = game ? game.phase === "fin" ? "fin" : game.phase === "construire" ? "chantier" : "jeu" : "reglages";
   useEffect(() => {
@@ -282,10 +286,11 @@ export function Telecommande({ level, onClose }) {
       <header>
         <button className="rc-link" onClick={onClose}>← Accueil</button>
         {game && key === "jeu" && <span>Défi {game.index + 1} / {game.length}</span>}
-        {game && <span role="status" className={tvs ? "rc-ok" : "rc-off"}>{tvs ? "📺 Télé connectée" : "📺 Télé absente"}</span>}
+        {game && <span role="status" className={tvs ? "rc-ok" : "rc-off"}>{tvs ? "📺 Écran connecté" : "📺 Télé absente"}</span>}
+        {["jeu", "chantier"].includes(key) && tvs > 0 && <button className="rc-link" aria-expanded={linking} onClick={() => setLinking(!linking)}>Envoyer à la télé</button>}
       </header>
       {online === false && <p className="rc-alert" role="alert">La connexion avec le jeu est coupée. Elle revient toute seule.</p>}
-      {["jeu", "chantier"].includes(key) && !tvs && <SendToTv adresse={adresse} />}
+      {["jeu", "chantier"].includes(key) && (!tvs || linking) && <SendToTv adresse={adresse} tvs={tvs} />}
       {online === null ? <p>La partie arrive…</p> : key === "reglages" ? <Setup tvs={tvs} adresse={adresse} level={level} online={online} onStart={start} />
         : key === "jeu" ? <Driving key={game.step} game={game} send={send} /> : key === "chantier" ? <Building game={game} send={send} /> : (
           <div className="rc-done">
