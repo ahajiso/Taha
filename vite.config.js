@@ -23,7 +23,7 @@ function serviceWorker() {
         // Le nom d'une voix dépend de son texte : seul le contenu signale un nouvel enregistrement.
         const voiceVersion = createHash("sha256");
         for (const name of voices) voiceVersion.update(name).update(read(`public/voix/${name}`));
-        const files = Object.keys(bundle).filter((f) => f !== "index.html" && !f.endsWith(".map"));
+        const files = Object.keys(bundle).filter((f) => !f.endsWith(".html") && !f.endsWith(".map"));
         const values = {
           __FICHIERS__: JSON.stringify(["/", ...[...files, ...extras].map((f) => `/${f}`)]),
           __VERSION__: version.digest("hex").slice(0, 12),
@@ -39,8 +39,25 @@ function serviceWorker() {
     },
   };
 }
+/** /tele ouvre tele.html, comme le fait Caddy sur le Mac. */
+function tvPage() {
+  const rewrite = (req, _, next) => {
+    if (/^\/tele(\?|$)/.test(req.url)) req.url = req.url.replace("/tele", "/tele.html");
+    next();
+  };
+  return {
+    name: "page-tele",
+    configureServer: (server) => void server.middlewares.use(rewrite),
+    configurePreviewServer: (server) => void server.middlewares.use(rewrite),
+  };
+}
 export default defineConfig({
-  plugins: [serviceWorker()],
+  plugins: [serviceWorker(), tvPage()],
+  build: {
+    // Les télés gardent longtemps un navigateur ancien.
+    target: ["chrome74", "safari14", "firefox78"],
+    rollupOptions: { input: ["index.html", "tele.html"] },
+  },
   server: {
     proxy: {
       "/api": {

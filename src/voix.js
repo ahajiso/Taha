@@ -88,6 +88,8 @@ export const CHEERS = [
 ];
 export const RETRY = ["Presque ! On regarde encore ?", "Pas encore. Essaie une autre idée !", "Ce n’est pas grave de se tromper. On réessaie ?"];
 export const ISLAND_DONE = "Île explorée ! Ta construction avance !";
+/** La question, puis ce qu'il faut entendre pour y répondre. */
+export const readQuestion = (q) => [q.hands.sayPrompt || q.prompt, q.hands.say, q.hands.sayMore];
 /** Tous les textes qu'une activité peut dire. */
 export function voiceTexts(q) {
   const h = q.hands;

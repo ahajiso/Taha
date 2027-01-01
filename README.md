@@ -42,6 +42,16 @@ Chaque jour propose un objet à construire (fusée, dinosaure, camion de pompier
 
 Les objets terminés sont enregistrés dans le carnet partagé (`constructions`) et rangés sur l'étagère de l'accueil. Une construction commencée est gardée sur l'appareil, à l'étage près. Pour ajouter un modèle, le dessiner avec une lettre par picot : les tests vérifient que chaque brique tient sur celles du dessous.
 
+### Jouer ensemble sur la télé
+
+Les enfants regardent la télé et répondent à voix haute ; un adulte saisit leurs réponses sur son téléphone, sa tablette ou un ordinateur, et la télé les affiche en direct. L'adulte touche « Jouer ensemble sur la télé » sur l'accueil, choisit les joueurs (jusqu'à 8), les îles, le nombre de défis (6, 10 ou 15), le niveau et l'objet à construire.
+
+Chacun répond à son tour, puis une question revient à toute l'équipe. Chaque défi ajoute des briques à un objet commun, toujours terminé à la fin : il n'y a ni classement ni perdant. L'adulte peut répéter la question, donner un indice, compter les dessins un à un avec les enfants, passer au joueur suivant, changer de question ou montrer la réponse.
+
+- Écran de la télé : `/tele`. Voir [comment l'ouvrir sur une télé](deploy/TAILSCALE.md#le-jeu-à-plusieurs-sur-la-télé).
+- Il y a une seule partie à la fois, gardée en mémoire par l'API : elle survit au rechargement des écrans, pas au redémarrage du serveur. Elle n'ajoute rien au carnet de Taha.
+- `src/groupe.js` : règles et choix des questions ; `server/tele.js` : partie en cours et diffusion (SSE) ; `src/tele.jsx` : écran de la télé ; `src/Telecommande.jsx` : appareil de l'adulte.
+
 ## Des parcours quotidiens en six étapes
 
 L’accueil propose trois parcours, avec **six étapes chacun**, soit 18 propositions par jour. Chaque parcours vise environ 5 à 10 minutes, selon le rythme de l’enfant, avec des pauses possibles :

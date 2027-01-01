@@ -62,6 +62,8 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${TAHA_PORT:-8787}:8080"
+      # L'écran télé du jeu à plusieurs, sans mot de passe. TAHA_TV_BIND=0.0.0.0 l'ouvre au réseau de la maison.
+      - "${TAHA_TV_BIND:-127.0.0.1}:${TAHA_TV_PORT:-8788}:8081"
     secrets:
       - access_users
     depends_on:

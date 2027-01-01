@@ -8,13 +8,13 @@ RUN --mount=type=secret,id=proxy_ca \
 
 FROM dependencies AS api
 ENV NODE_ENV=production
-COPY src/data.js src/progress.js src/daily.js src/questionBank.js src/workshops.js src/responses.js src/foundations.js src/lumni.js src/aventures.js src/constructions.js ./src/
+COPY src/data.js src/progress.js src/daily.js src/questionBank.js src/workshops.js src/responses.js src/foundations.js src/lumni.js src/aventures.js src/constructions.js src/groupe.js ./src/
 COPY server ./server
 EXPOSE 3000
 CMD ["node", "server/index.js"]
 
 FROM dependencies AS build
-COPY index.html vite.config.js ./
+COPY index.html tele.html vite.config.js ./
 COPY src ./src
 COPY public ./public
 RUN npm run build

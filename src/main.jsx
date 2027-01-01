@@ -49,6 +49,7 @@ import "./activities.css";
 import "./gentle.css";
 import "./fun.css";
 import { GentleHome } from "./GentleHome.jsx";
+import { Telecommande } from "./Telecommande.jsx";
 import { GentleSession } from "./GentleSession.jsx";
 import { Builder } from "./construction.jsx";
 import { say, hush } from "./voix.js";
@@ -265,7 +266,7 @@ function App() {
   const [notice, setNotice] = useState("");
   const importRef = useRef(null);
   // Rien à perdre : ni activité, ni fenêtre ouverte, ni séance en attente d'enregistrement.
-  const idle = !activeMission && !building && !modal && !pendingCount;
+  const idle = page !== "tele" && !activeMission && !building && !modal && !pendingCount;
   useAppUpdates(idle);
   useEffect(() => {
     if (needsLogin && !activeMission && !building && !modal) askLogin();
@@ -327,6 +328,13 @@ function App() {
         <p>On retrouve tes dernières découvertes.</p>
       </div>
     );
+  if (page === "tele")
+    return (
+      <Telecommande
+        level={progress.foundationLevel || 1}
+        onClose={() => setPage("home")}
+      />
+    );
   if (!advanced && page !== "parent")
     return (
       <GentleHome
@@ -334,6 +342,7 @@ function App() {
         onOpen={openAtelier}
         onBuild={setBuilding}
         onParent={() => setPage("parent")}
+        onTele={() => setPage("tele")}
         busy={dailyBusy}
         status={status}
         pendingCount={pendingCount}

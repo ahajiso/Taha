@@ -89,13 +89,18 @@ try {
   assert.match(missing.stderr, /access_users|access.users/);
   console.log("✓ Missing access configuration fails closed.");
 
-  const server = createServer();
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const port = server.address().port;
-  await new Promise((resolve) => server.close(resolve));
+  const freePort = async () => {
+    const server = createServer();
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const { port } = server.address();
+    await new Promise((resolve) => server.close(resolve));
+    return port;
+  };
+  const port = await freePort();
+  const tvPort = await freePort();
   const override = join(temp, "compose.override.json");
   await writeFile(
     override,
@@ -118,6 +123,7 @@ try {
     override,
   ];
   process.env.TAHA_PORT = String(port);
+  process.env.TAHA_TV_PORT = String(tvPort);
   process.env.TAHA_PROXY_NETWORK = network;
   run("docker", ["network", "create", network]);
   networkCreated = true;
@@ -278,7 +284,43 @@ try {
     "✓ PostgreSQL preserves concurrent sessions, deduplicates retries and rejects stale imports.",
   );
 
+  // L'écran télé : sans mot de passe, il montre la partie et rien d'autre.
+  const tvBase = `http://127.0.0.1:${tvPort}`;
+  assert.match(run("docker", [...composeArgs, "port", "taha-app", "8081"]), /^127\.0\.0\.1:/);
+  assert.match(await (await fetch(tvBase)).text(), /<div id="tele">/);
+  for (const path of ["/index.html", "/sw.js", "/api/progress", "/api/health", "/api/tele/x", "/api/../api/progress"])
+    assert.equal((await fetch(tvBase + path)).status, 404, path);
+  const partie = { players: ["Taha", "Enzo"], themes: ["observer"], level: 1, length: 6 };
+  const start = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ a: "commencer", partie }) };
+  assert.equal((await fetch(`${tvBase}/api/tele`, start)).status, 404);
+  assert.equal((await fetch(`${base}/api/tele`, start)).status, 401);
+  assert.equal((await fetch(`${base}/tele`)).status, 401);
+  assert.equal((await api("tele", "POST", { a: "commencer", partie: {} })).status, 400);
+
   browser = await chromium.launch({ executablePath, headless: true });
+  const tvPage = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  const tvErrors = [];
+  tvPage.on("pageerror", (error) => tvErrors.push(error.message));
+  tvPage.on("console", (m) => m.type() === "error" && tvErrors.push(m.text()));
+  await tvPage.goto(tvBase);
+  await tvPage.getByText("La partie va bientôt commencer").waitFor();
+  const begun = (await api("tele", "POST", { a: "commencer", partie })).body;
+  assert.equal(begun.tvs, 1);
+  await tvPage.getByText("Défi 1 / 6").waitFor({ timeout: 5000 });
+  const { step, question } = begun.game;
+  await api("tele", "POST", { a: "reponse", step, value: question.hands.target });
+  await tvPage.locator(".tv-chosen").waitFor({ timeout: 5000 });
+  await api("tele", "POST", { a: "terminer" });
+  await tvPage.getByText("La partie va bientôt commencer").waitFor({ timeout: 5000 });
+  const remote = await (await browser.newContext({ httpCredentials: { username: "parent", password } })).newPage();
+  await remote.goto(base);
+  await remote.getByRole("button", { name: "Jouer ensemble sur la télé" }).click();
+  await remote.getByText("La télé est prête.").waitFor();
+  await remote.context().close();
+  await tvPage.context().close();
+  assert.deepEqual(tvErrors, []);
+  console.log("✓ The TV port follows the group game live, without a password, and cannot read the notebook or change the game.");
+
   const context = await browser.newContext({
     httpCredentials: { username: "parent", password },
   });

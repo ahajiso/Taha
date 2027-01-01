@@ -4,11 +4,10 @@ import { DAILY_ID } from "./daily.js";
 import { Buddy, Confetti, playSound, cheer, completedToday, retry, isMuted } from "./fun.jsx";
 import { LooseBricks } from "./construction.jsx";
 import { BOX_FULL, bricksWon, dayBoxes } from "./constructions.js";
-import { say, hush, ISLAND_DONE, syllable } from "./voix.js";
+import { say, hush, ISLAND_DONE, readQuestion, syllable } from "./voix.js";
 import { PAINTS, mixOf, some } from "./aventures.js";
 import { BeadTray, Brick, Bricks, Clock, Counters, Coins, ColoredWord, Disc, PaintShelf, Sentence, SPIN_TIME, TenBars, TensBoard, Train } from "./materiel.jsx";
 
-const readQuestion = (q) => [q.hands.sayPrompt || q.prompt, q.hands.say, q.hands.sayMore];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function GentleSession({ mission, onFinish, onClose, onBuild, attempts = [], constructions = [] }) {

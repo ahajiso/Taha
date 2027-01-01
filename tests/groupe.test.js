@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { OBJECTS } from "../src/constructions.js";
+import { colorOf, colorStage } from "../src/aventures.js";
+import {
+  GroupError, answerText, countMax, createGame, emptyAnswer, gameView, goodAnswer, groupQuestions, isComplete, isRight, play, rightAnswer, turnVoice,
+} from "../src/groupe.js";
+
+const wish = { players: ["Taha", "Enzo"], themes: ["compter", "lettres", "observer", "couleurs"], level: 1, length: 10, object: "fusee" };
+const questionOf = (game) => gameView(game).question;
+const solve = (game, used) => {
+  play(game, { a: "reponse", step: game.step, value: rightAnswer(questionOf(game).hands) }, used);
+  play(game, { a: "valider", step: game.step }, used);
+  assert.equal(game.phase, "bravo");
+};
+
+test("every group question can be answered by the adult, and only the right answer is accepted", () => {
+  assert.ok(groupQuestions.length > 500);
+  for (const { id, hands: h } of groupQuestions) {
+    const right = rightAnswer(h);
+    assert.ok(goodAnswer(h, emptyAnswer(h)) && !isComplete(h, emptyAnswer(h)), id);
+    assert.ok(goodAnswer(h, right) && isComplete(h, right) && isRight(h, right), id);
+    assert.ok(answerText(h), id);
+    if (h.kind === "match") assert.ok(h.choices.filter((c) => isRight(h, c.value)).length === 1, id);
+    if (h.counters) assert.ok(countMax(h) > 0, id);
+  }
+});
+
+test("nothing shown on the TV asks the children to touch it", () => {
+  for (const q of groupQuestions) {
+    const game = { ...createGame(wish), questionId: q.id };
+    const { prompt, hands } = questionOf(game);
+    assert.doesNotMatch(`${prompt} ${hands.demo}`, /\btouche|bouton/i, q.id);
+  }
+});
+
+test("a game gives everyone a turn, varies the islands and always finishes the object", () => {
+  const used = new Set();
+  const game = createGame(wish, used);
+  const turns = [], themes = [], ids = [];
+  while (game.phase !== "fin") {
+    turns.push(gameView(game).player);
+    themes.push(game.theme);
+    ids.push(game.questionId);
+    solve(game, used);
+    play(game, { a: "suivant", step: game.step }, used);
+  }
+  assert.deepEqual(turns.slice(0, 6), ["Taha", "Enzo", null, "Taha", "Enzo", null]);
+  assert.equal(new Set(themes.slice(0, 4)).size, 4);
+  assert.equal(new Set(ids).size, 10);
+  assert.equal(gameView(game).bricks, OBJECTS.fusee.pieces.length);
+});
+
+test("base colours come before black and white, then mixes of mixes", () => {
+  for (let i = 0; i < 20; i++) {
+    const used = new Set();
+    const game = createGame({ ...wish, themes: ["couleurs"], level: 3, length: 6 }, used);
+    for (let n = 0; game.phase !== "fin"; n++) {
+      assert.ok(colorStage(colorOf(questionOf(game))) <= n);
+      solve(game, used);
+      play(game, { a: "suivant", step: game.step }, used);
+    }
+  }
+});
+
+test("a wrong answer stays on screen, can be changed, and late or repeated taps are ignored", () => {
+  const game = createGame({ ...wish, themes: ["observer"] });
+  const { hands: h } = questionOf(game);
+  const step = game.step;
+  assert.equal(play(game, { a: "valider", step }), false);
+  assert.equal(play(game, { a: "reponse", step, value: "n’importe quoi" }), false);
+  play(game, { a: "reponse", step, value: h.choices.find((c) => c.value !== h.target).value });
+  assert.equal(play(game, { a: "valider", step }), true);
+  assert.deepEqual([game.phase, game.wrong, game.tries], ["question", true, 1]);
+  assert.equal(play(game, { a: "valider", step }), false, "un double appui ne compte pas deux erreurs");
+  solve(game);
+  assert.equal(play(game, { a: "suivant", step: step - 1 }), false);
+  assert.equal(play(game, { a: "suivant", step }), true);
+  assert.equal(play(game, { a: "suivant", step }), false);
+  assert.equal(game.index, 1);
+});
+
+test("the adult can change the question or the player, count, and show the answer", () => {
+  const game = createGame({ ...wish, themes: ["compter"] });
+  const first = game.questionId;
+  play(game, { a: "autre", step: game.step });
+  assert.notEqual(game.questionId, first);
+  assert.equal(game.index, 0);
+  play(game, { a: "joueur", step: game.step });
+  assert.equal(gameView(game).player, "Enzo");
+  game.questionId = groupQuestions.find((q) => q.hands.counters).id;
+  assert.equal(play(game, { a: "compter", step: game.step }), true);
+  assert.equal(game.count, 1);
+  play(game, { a: "montrer", step: game.step });
+  assert.deepEqual([game.phase, game.shown], ["bravo", true]);
+});
+
+test("unusable settings are refused and names are cleaned", () => {
+  for (const bad of [null, {}, { ...wish, players: ["  "] }, { ...wish, themes: ["x"] }, { ...wish, length: 1000 }, { ...wish, level: 9 }])
+    assert.throws(() => createGame(bad), GroupError);
+  const game = createGame({ ...wish, players: [" <b>Léa ", "Léa", "bLéa"], object: "__proto__" });
+  assert.deepEqual(game.players, ["bLéa", "Léa"]);
+  assert.ok(OBJECTS[game.object]);
+  assert.equal(turnVoice("constructor"), turnVoice("Léa"));
+});
