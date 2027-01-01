@@ -2,8 +2,10 @@ import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createStore, ConflictError } from "./store.js";
+import { createTele, GroupError } from "./tele.js";
 export async function createApp() {
   const store = await createStore();
+  const tele = createTele();
   const server = createServer(async (req, res) => {
     const send = (status, body) => {
       res.writeHead(status, {
@@ -14,13 +16,15 @@ export async function createApp() {
       res.end(JSON.stringify(body));
     };
     try {
-      const path = new URL(req.url, "http://localhost").pathname;
+      const { pathname: path, searchParams } = new URL(req.url, "http://localhost");
       if (req.method === "GET" && path === "/api/health") {
         await store.health();
         return send(200, { status: "ok" });
       }
       if (req.method === "GET" && path === "/api/progress")
         return send(200, await store.read());
+      if (req.method === "GET" && path === "/api/tele")
+        return tele.follow(req, res, searchParams.has("ecran"));
       if (!["POST", "PATCH", "PUT"].includes(req.method))
         return send(404, { error: "Route inconnue." });
       if (req.headers["sec-fetch-site"] === "cross-site")
@@ -41,6 +45,8 @@ export async function createApp() {
         chunks.push(chunk);
       }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      if (req.method === "POST" && path === "/api/tele")
+        return send(200, tele.act(body));
       if (req.method === "POST" && path === "/api/atelier")
         return send(200, await store.atelier(body.theme));
       if (req.method === "PATCH" && path === "/api/learning-level")
@@ -65,6 +71,7 @@ export async function createApp() {
       if (
         error instanceof SyntaxError ||
         error instanceof TypeError ||
+        error instanceof GroupError ||
         /sauvegarde|activité invalide|Activité invalide|Palier invalide/.test(
           error.message,
         )
@@ -78,22 +85,24 @@ export async function createApp() {
     }
   });
   server.requestTimeout = 30000;
-  return { server, store };
+  return { server, store, tele };
 }
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
-  const { server, store } = await createApp();
+  const { server, store, tele } = await createApp();
   const port = Number(process.env.TAHA_API_PORT || 3000);
   server.listen(port, process.env.TAHA_API_HOST || "127.0.0.1", () =>
     console.log(`Carnet disponible sur le port ${port}.`),
   );
   for (const signal of ["SIGINT", "SIGTERM"])
-    process.on(signal, () =>
+    process.on(signal, () => {
+      // Les flux ouverts empêcheraient le serveur de s'arrêter.
+      tele.close();
       server.close(async () => {
         await store.close();
         process.exit(0);
-      }),
-    );
+      });
+    });
 }

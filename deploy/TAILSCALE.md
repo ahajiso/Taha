@@ -34,6 +34,23 @@ L’appli installée garde l’interface et les voix (environ 13 Mo) sur l’app
 
 Le nom et l’icône de l’appli (`/manifest.webmanifest` et `/icons/`) sont lisibles sans mot de passe, car le téléphone les demande sans l’envoyer. Le reste du site demande toujours le mot de passe.
 
+## Le jeu à plusieurs sur la télé
+
+L'adulte garde l'appli habituelle sur son téléphone. Pour l'écran de la télé, au choix :
+
+- **Un ordinateur relié à la télé** (câble HDMI, AirPlay, ou « Caster l'onglet » dans Chrome) : ouvrir `/tele` à l'adresse habituelle du site, par exemple `https://nom-du-mac.nom-du-tailnet.ts.net:8443/tele`. Rien à régler.
+- **Le navigateur de la télé** : elle n'est en général pas dans Tailscale. Le Mac peut lui montrer l'écran du jeu sur le réseau de la maison. Ajouter au fichier `.env`, à la racine de `/opt/Taha` :
+
+  ```sh
+  TAHA_TV_BIND=0.0.0.0
+  ```
+
+  Relancer `docker compose -f compose.yaml up -d --wait`, puis ouvrir sur la télé `http://adresse-du-mac:8788`. L'adresse du Mac (du type 192.168.1.20) est affichée par `ipconfig getifaddr en0` (ou `en1`).
+
+Avec ce réglage, tout appareil du réseau de la maison peut voir la partie en cours, prénoms compris, sans mot de passe. Il ne peut ni lire le carnet, ni répondre, ni ouvrir le reste du site. Sans ce réglage, le port 8788 reste réservé au Mac.
+
+Si la télé affiche « Appuie sur OK pour mettre le son », appuyer une fois sur la touche OK de sa télécommande.
+
 ## Première installation depuis GitHub
 
 ```sh

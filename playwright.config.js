@@ -17,11 +17,13 @@ export default defineConfig({
     url: "http://127.0.0.1:5186",
     reuseExistingServer: false,
   },
+  // tele.spec.js ouvre lui-même un écran de télé et un téléphone : une seule taille suffit.
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 1100 } } },
-    { name: "tablet", use: { viewport: { width: 768, height: 1024 } } },
+    { name: "tablet", testIgnore: /tele\.spec/, use: { viewport: { width: 768, height: 1024 } } },
     {
       name: "mobile",
+      testIgnore: /tele\.spec/,
       use: {
         viewport: { width: 390, height: 844 },
         isMobile: true,

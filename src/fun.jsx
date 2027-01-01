@@ -62,8 +62,10 @@ export const retry = (seed = 0) => RETRY[Math.abs(seed) % RETRY.length];
 
 /* ---------- Les copains, en petits personnages de briques ---------- */
 const OUTFITS = { Taha: ["#3f9d55", "#2c7a40"], Enzo: ["#d8463c", "#a93029"], Idriss: ["#2f7fd0", "#205f9f"] };
+const GUESTS = [["#8a5cc0", "#64409a"], ["#ef8330", "#b85c17"], ["#1d9a9a", "#137070"], ["#d4568f", "#a33a69"], ["#7a6a52", "#57492f"]];
+const outfitOf = (name) => OUTFITS[name] || GUESTS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % GUESTS.length];
 export function Buddy({ name = "Taha", message, mood = "calm", small = false, caption = false }) {
-  const [main, dark] = OUTFITS[name] || OUTFITS.Taha;
+  const [main, dark] = outfitOf(name);
   return (
     <div className={`mascot mascot-${mood} ${small ? "mascot-small" : ""}`}>
       <span className="buddy">

@@ -578,8 +578,8 @@ for (const [a, b, result, level] of MIXES) {
 }
 
 // L'ordre logique : les mélanges des trois couleurs de base, puis blanc et noir, puis les mélanges de mélanges.
-const colorOf = ({ hands: h }) => (h.theme === "couleurs" ? h.result || h.target : null);
-const colorStage = (color) => {
+export const colorOf = ({ hands: h }) => (h.theme === "couleurs" ? h.result || h.target : null);
+export const colorStage = (color) => {
   if (!color || SECONDARY.includes(color)) return 0;
   return recipeOf(color).some((c) => SECONDARY.includes(c)) ? 2 : 1;
 };

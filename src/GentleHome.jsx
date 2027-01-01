@@ -32,6 +32,7 @@ export function GentleHome({
   onOpen,
   onBuild,
   onParent,
+  onTele,
   busy,
   status,
   pendingCount,
@@ -129,6 +130,9 @@ export function GentleHome({
           </button>
         ))}
       </div>
+      <button className="tv-open" onClick={() => { playSound("tap"); onTele(); }}>
+        📺 Jouer ensemble sur la télé
+      </button>
       <section className="treasure" aria-label="Album et constructions">
         <div className="album">
           <strong>Mon album</strong>
