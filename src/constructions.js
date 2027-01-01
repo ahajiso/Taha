@@ -79,6 +79,16 @@ export const BUILD_HELP = "Regarde le modèle et commence par le bas.";
 export const TOO_LONG = "Cette brique est trop longue pour cette place.";
 export const TOO_SHORT = "Cette brique est trop courte pour cette place.";
 export const WRONG_COLOR = "Regarde bien la couleur sur le modèle.";
+/** Les places libres de l'étage en cours : on construit de bas en haut. « placed » est un Set de numéros de briques. */
+export function freeSlots({ pieces }, placed) {
+  const next = pieces.find((_, i) => !placed.has(i));
+  return next ? pieces.flatMap((p, i) => (p.y === next.y && !placed.has(i) ? [i] : [])) : [];
+}
+/** Pourquoi cette brique ne va pas à cette place ; vide si elle convient. */
+export function misfit({ pieces }, brick, slot) {
+  const a = pieces[brick], b = pieces[slot];
+  return a.w > b.w ? TOO_LONG : a.w < b.w ? TOO_SHORT : a.c !== b.c ? WRONG_COLOR : "";
+}
 export const buildTexts = [
   ...Object.values(OBJECTS).flatMap((o) => [goalText(o), builtText(o)]),
   BOX_FULL, BUILD_HELP, TOO_LONG, TOO_SHORT, WRONG_COLOR,

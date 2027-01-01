@@ -1,8 +1,8 @@
 // La télécommande : l'adulte prépare la partie, saisit les réponses des enfants et fait avancer la télé.
 import React, { useEffect, useState } from "react";
 import { FRIENDS, THEMES } from "./aventures.js";
-import { OBJECTS } from "./constructions.js";
-import { ObjectPicture } from "./construction.jsx";
+import { OBJECTS, misfit } from "./constructions.js";
+import { Assembly, ObjectPicture } from "./construction.jsx";
 import { ISLANDS, playSound } from "./fun.jsx";
 import { LENGTHS, MAX_PLAYERS, answerText, countMax, isComplete } from "./groupe.js";
 import { BeadTray, Brick, PaintShelf, TensBoard } from "./materiel.jsx";
@@ -223,10 +223,47 @@ function Driving({ game, send }) {
         </div>
       )}
       <div className="rc-bar">
-        {done ? <button className="rc-main" onClick={() => act("suivant")}>{game.index + 1 === game.length ? "Voir la construction" : "Défi suivant"}</button>
+        {done ? <button className="rc-main" onClick={() => act("suivant")}>{game.index + 1 === game.length ? "Construire ensemble" : "Défi suivant"}</button>
           : <button className="rc-main" disabled={!isComplete(h, answer) || !fresh} onClick={() => act("valider")}>Valider la réponse</button>}
       </div>
     </>
+  );
+}
+
+/** La construction finale : les enfants se passent cet appareil et posent une brique chacun. */
+function Building({ game, send }) {
+  const { step, placed, chosen, why, tries, player, players } = game;
+  const object = OBJECTS[game.object];
+  const [mine, setMine] = useState(chosen);
+  const [ending, setEnding] = useState(false);
+  // Ne suit que les briques posées : deux appuis rapides ne doivent pas ramener la brique d’avant.
+  useEffect(() => setMine(chosen), [step, tries]);
+  const act = (a, more) => send({ a, step, ...more });
+  const choose = (i) => {
+    const brick = mine === i ? null : i;
+    playSound("tap");
+    setMine(brick);
+    act("prendre", { brick });
+  };
+  const put = (brick, slot) => {
+    playSound(misfit(object, brick, slot) ? "oops" : "click");
+    setMine(null);
+    act("poser", { brick, slot });
+  };
+  return (
+    <div className="rc-build" style={{ "--cols": object.cols, "--rows": object.rows.length }}>
+      <div className="rc-turn">
+        <strong>{players.length > 1 ? `C’est à ${player}` : player}</strong>
+        {players.length > 1 && <button className="rc-link" onClick={() => act("joueur")}>Passer au suivant</button>}
+      </div>
+      {players.length > 1 && <p>Donnez l’appareil à {player} : une brique chacun.</p>}
+      <Assembly object={object} placed={new Set(placed)} chosen={mine} help={tries >= 2} message={why} onChoose={choose} onPut={put} />
+      <p className="rc-count">{placed.length} / {object.pieces.length} briques posées</p>
+      <div className="rc-tools">
+        <button onClick={() => act("ecouter")}>🔊 Répéter</button>
+        {ending ? <button onClick={() => act("finir")}>Oui, poser toutes les briques</button> : <button onClick={() => setEnding(true)}>⏩ Finir la construction</button>}
+      </div>
+    </div>
   );
 }
 
@@ -234,11 +271,11 @@ export function Telecommande({ level, onClose }) {
   const { online, tvs, adresse, game, send } = useTele();
   const [ending, setEnding] = useState(false);
   useAwake();
-  const key = game ? game.phase === "fin" ? "fin" : "jeu" : "reglages";
+  const key = game ? game.phase === "fin" ? "fin" : game.phase === "construire" ? "chantier" : "jeu" : "reglages";
   useEffect(() => {
     window.scrollTo(0, 0);
     setEnding(false);
-  }, [key, game?.step]);
+  }, [key, key === "jeu" && game.step]);
   const start = (partie) => send({ a: "commencer", partie });
   return (
     <main className="remote">
@@ -248,16 +285,16 @@ export function Telecommande({ level, onClose }) {
         {game && <span role="status" className={tvs ? "rc-ok" : "rc-off"}>{tvs ? "📺 Télé connectée" : "📺 Télé absente"}</span>}
       </header>
       {online === false && <p className="rc-alert" role="alert">La connexion avec le jeu est coupée. Elle revient toute seule.</p>}
-      {game && key === "jeu" && !tvs && <SendToTv adresse={adresse} />}
+      {["jeu", "chantier"].includes(key) && !tvs && <SendToTv adresse={adresse} />}
       {online === null ? <p>La partie arrive…</p> : key === "reglages" ? <Setup tvs={tvs} adresse={adresse} level={level} online={online} onStart={start} />
-        : key === "jeu" ? <Driving key={game.step} game={game} send={send} /> : (
+        : key === "jeu" ? <Driving key={game.step} game={game} send={send} /> : key === "chantier" ? <Building game={game} send={send} /> : (
           <div className="rc-done">
             <h1>Bravo à toute l’équipe{"\u00a0"}!</h1>
             <p>Vous avez construit {OBJECTS[game.object].name}.</p>
             <div className="rc-bar"><button className="rc-main" onClick={() => send({ a: "terminer" })}>Faire une autre partie</button></div>
           </div>
         )}
-      {key === "jeu" && (ending ? (
+      {["jeu", "chantier"].includes(key) && (ending ? (
         <div className="rc-end"><p>Arrêter la partie pour tout le monde ?</p><button onClick={() => send({ a: "terminer" })}>Arrêter</button><button onClick={() => setEnding(false)}>Continuer à jouer</button></div>
       ) : <button className="rc-link rc-stop" onClick={() => setEnding(true)}>Arrêter la partie</button>)}
     </main>

@@ -1,7 +1,7 @@
 // Le jeu à plusieurs sur la télé : les règles, sans écran ni réseau. Le serveur les applique ;
 // la télé et l'appareil de l'adulte affichent le même état.
 import { RETIRED, THEMES, adventureQuestions, colorOf, colorStage, mixOf } from "./aventures.js";
-import { OBJECTS } from "./constructions.js";
+import { OBJECTS, freeSlots, misfit } from "./constructions.js";
 
 export const LENGTHS = [6, 10, 15];
 export const MAX_PLAYERS = 8;
@@ -119,7 +119,7 @@ export function createGame(wanted, used = new Set(), rnd = Math.random) {
     const j = Math.floor(rnd() * (i + 1));
     [themes[i], themes[j]] = [themes[j], themes[i]];
   }
-  const game = { players, themes, level: wanted.level, length: wanted.length, object, index: 0, turn: 0, step: 0, replay: 0, colors: 0, formats: [] };
+  const game = { players, themes, level: wanted.level, length: wanted.length, object, index: 0, turn: 0, step: 0, replay: 0, colors: 0, formats: [], placed: [], chosen: null, why: "" };
   ask(game, used, rnd);
   return game;
 }
@@ -133,10 +133,52 @@ const solved = (game) => {
   if (game.theme === "couleurs") game.colors++;
 };
 
+/* La construction finale : le téléphone passe de main en main, une brique chacun. */
+function build(game, m) {
+  const object = OBJECTS[game.object];
+  const free = freeSlots(object, new Set(game.placed));
+  const next = () => {
+    game.turn = (game.turn + 1) % game.players.length;
+    Object.assign(game, { chosen: null, why: "", tries: 0, step: game.step + 1 });
+  };
+  switch (m.a) {
+    case "prendre":
+      if (m.brick !== null && !free.includes(m.brick)) return false;
+      Object.assign(game, { chosen: m.brick, why: "" });
+      return true;
+    case "poser":
+      if (!free.includes(m.brick) || !free.includes(m.slot)) return false;
+      game.why = misfit(object, m.brick, m.slot);
+      if (game.why) {
+        game.chosen = null;
+        game.tries++;
+        return true;
+      }
+      game.placed.push(m.slot);
+      next();
+      if (game.placed.length === object.pieces.length) game.phase = "fin";
+      return true;
+    case "ecouter":
+      game.replay++;
+      return true;
+    case "joueur":
+      if (game.players.length === 1) return false;
+      next();
+      return true;
+    case "finir":
+      game.placed = object.pieces.map((_, i) => i);
+      next();
+      game.phase = "fin";
+      return true;
+    default:
+      return false;
+  }
+}
 /** Applique un geste de l'adulte. Renvoie false si rien ne change. */
 export function play(game, m, used = new Set(), rnd = Math.random) {
   // Un geste parti deux fois, ou en retard d'une question, ne compte pas.
   if (m.step !== game.step) return false;
+  if (game.phase === "construire") return build(game, m);
   const h = byId.get(game.questionId).hands;
   const asking = game.phase === "question";
   switch (m.a) {
@@ -183,8 +225,8 @@ export function play(game, m, used = new Set(), rnd = Math.random) {
       game.index++;
       game.turn = (game.turn + 1) % seats(game);
       if (game.index >= game.length) {
-        game.phase = "fin";
-        game.step++;
+        // Les briques gagnées sont posées une par une, chacun son tour.
+        Object.assign(game, { phase: "construire", turn: game.turn % game.players.length, tries: 0, step: game.step + 1 });
       } else ask(game, used, rnd);
       return true;
     default:

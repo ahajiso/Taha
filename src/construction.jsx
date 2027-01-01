@@ -1,7 +1,7 @@
 // L'objet du jour à l'écran : la boîte de briques, le jeu d'assemblage et l'étagère des constructions.
 import React, { useEffect, useRef, useState } from "react";
 import { X, Volume2 } from "lucide-react";
-import { BUILD_HELP, COLORS, OBJECTS, TOO_LONG, TOO_SHORT, WRONG_COLOR, builtText, goalText } from "./constructions.js";
+import { BUILD_HELP, COLORS, OBJECTS, builtText, freeSlots, goalText, misfit } from "./constructions.js";
 import { Confetti, isMuted, playSound } from "./fun.jsx";
 import { hush, say } from "./voix.js";
 
@@ -96,28 +96,109 @@ const saveDraft = (key, placed) => {
 };
 const shuffled = (list) => list.map((i) => [(i * 7 + 3) % 11, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => i);
 
-/** L'assemblage : étage par étage, l'enfant cherche la bonne brique et la bonne place. */
+/** Le modèle, la construction et les briques de l'étage : on cherche la bonne brique et la bonne place. */
+export function Assembly({ object, placed, chosen, help, message, onChoose, onPut }) {
+  const { pieces } = object;
+  const board = useRef(null);
+  const drag = useRef(null);
+  const [offset, setOffset] = useState(null);
+  const free = freeSlots(object, placed);
+  const done = !free.length;
+  // On peut glisser la brique, ou la toucher puis toucher sa place.
+  const startDrag = (e, i) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { i, x: e.clientX, y: e.clientY, moved: false };
+  };
+  const moveDrag = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const x = e.clientX - d.x, y = e.clientY - d.y;
+    if (!d.moved && Math.hypot(x, y) < 8) return;
+    d.moved = true;
+    setOffset({ i: d.i, x, y });
+  };
+  const endDrag = (e) => {
+    const d = drag.current;
+    if (!d?.moved) return;
+    setOffset(null);
+    const area = board.current.getBoundingClientRect();
+    const cell = area.width / object.cols;
+    const x = (e.clientX - area.left) / cell, y = (e.clientY - area.top) / cell;
+    const distance = (i) => Math.hypot(pieces[i].x + pieces[i].w / 2 - x, pieces[i].y + 0.5 - y);
+    const nearest = [...free].sort((a, b) => distance(a) - distance(b))[0];
+    if (distance(nearest) <= 0.8 + pieces[nearest].w / 2) onPut(d.i, nearest);
+  };
+  const click = (i) => {
+    const dragged = drag.current?.moved;
+    drag.current = null;
+    if (!dragged) onChoose(i);
+  };
+  return (
+    <>
+      <div className={`build-area ${done ? "build-done" : ""}`}>
+        {!done && (
+          <figure className="build-model">
+            <ObjectPicture object={object} />
+            <figcaption>Le modèle</figcaption>
+          </figure>
+        )}
+        <div className="lego-board build-board" ref={board} role="group" aria-label="Ta construction">
+          {pieces.map((p, i) => placed.has(i) && <i key={i} className="lego lego-placed" role="img" aria-label={`${describe(p)} posée`} style={{ ...look(p), ...place(p) }} />)}
+          {free.map((i) => (
+            <button key={i} className={`lego-slot ${help && chosen !== null && !misfit(object, chosen, i) ? "answer-glow" : ""}`} style={{ "--w": pieces[i].w, ...place(pieces[i]) }}
+              aria-label={`Place de ${pieces[i].w}, colonne ${pieces[i].x + 1}`} disabled={chosen === null} onClick={() => onPut(chosen, i)} />
+          ))}
+        </div>
+      </div>
+      {!done && (
+        <>
+          <p className="build-message" role="status">{message || (chosen === null ? "Choisis une brique." : "Touche sa place.")}</p>
+          <div className="build-tray" role="group" aria-label="Tes briques">
+            {shuffled(free).map((i) => (
+              <button key={i} className="lego" aria-label={describe(pieces[i])} aria-pressed={chosen === i}
+                style={{ ...look(pieces[i]), ...(offset?.i === i ? { transform: `translate(${offset.x}px, ${offset.y}px)`, zIndex: 5 } : {}) }}
+                onPointerDown={(e) => startDrag(e, i)} onPointerMove={moveDrag} onPointerUp={endDrag}
+                onPointerCancel={() => { drag.current = null; setOffset(null); }} onClick={() => click(i)} />
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+/** Le même chantier sur la télé, à regarder. */
+export function AssemblyPicture({ object, placed, chosen, help }) {
+  const { pieces } = object;
+  const free = freeSlots(object, placed);
+  return (
+    <>
+      <div className="lego-board build-board">
+        {pieces.map((p, i) => placed.has(i) && <i key={i} className="lego lego-placed" style={{ ...look(p), ...place(p) }} />)}
+        {free.map((i) => <i key={i} className={`lego-slot ${help && chosen !== null && !misfit(object, chosen, i) ? "answer-glow" : ""}`} style={{ "--w": pieces[i].w, ...place(pieces[i]) }} />)}
+      </div>
+      <div className="tv-bricks">
+        {shuffled(free).map((i) => <i key={i} className={`lego ${chosen === i ? "tv-taken" : ""}`} style={look(pieces[i])} />)}
+      </div>
+    </>
+  );
+}
+
+/** La construction en solo, avec les briques gagnées dans la journée. */
 export function Builder({ box, onBuilt, onClose }) {
   const { object } = box;
   const { pieces } = object;
   const key = `${box.day}:${object.id}`;
-  const layerOf = (y) => pieces.flatMap((p, i) => (p.y === y ? [i] : []));
   const dialog = useRef(null);
-  const board = useRef(null);
-  const drag = useRef(null);
   const [placed, setPlaced] = useState(() => {
     // On reprend au début d'un étage.
     const count = loadDraft(key, pieces.length);
     return new Set(pieces.flatMap((p, i) => (p.y > pieces[count].y ? [i] : [])));
   });
   const [chosen, setChosen] = useState(null);
-  const [offset, setOffset] = useState(null);
   const [misses, setMisses] = useState(0);
   const [message, setMessage] = useState("");
   const done = placed.size === pieces.length;
-  const current = done ? [] : layerOf(pieces.find((_, i) => !placed.has(i)).y);
-  const free = current.filter((i) => !placed.has(i));
-  const fits = (a, b) => pieces[a].w === pieces[b].w && pieces[a].c === pieces[b].c;
+  const free = freeSlots(object, placed);
 
   useEffect(() => {
     const el = dialog.current;
@@ -131,8 +212,8 @@ export function Builder({ box, onBuilt, onClose }) {
 
   const put = (brick, slot) => {
     setChosen(null);
-    if (!fits(brick, slot)) {
-      const why = pieces[brick].w > pieces[slot].w ? TOO_LONG : pieces[brick].w < pieces[slot].w ? TOO_SHORT : WRONG_COLOR;
+    const why = misfit(object, brick, slot);
+    if (why) {
       playSound("oops");
       speak(why);
       setMessage(why);
@@ -156,35 +237,6 @@ export function Builder({ box, onBuilt, onClose }) {
     setMessage("");
     setChosen((old) => (old === i ? null : i));
   };
-  // On peut glisser la brique, ou la toucher puis toucher sa place.
-  const startDrag = (e, i) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { i, x: e.clientX, y: e.clientY, moved: false };
-  };
-  const moveDrag = (e) => {
-    const d = drag.current;
-    if (!d) return;
-    const x = e.clientX - d.x, y = e.clientY - d.y;
-    if (!d.moved && Math.hypot(x, y) < 8) return;
-    d.moved = true;
-    setOffset({ i: d.i, x, y });
-  };
-  const endDrag = (e) => {
-    const d = drag.current;
-    if (!d?.moved) return;
-    setOffset(null);
-    const area = board.current.getBoundingClientRect();
-    const cell = area.width / object.cols;
-    const x = (e.clientX - area.left) / cell, y = (e.clientY - area.top) / cell;
-    const distance = (i) => Math.hypot(pieces[i].x + pieces[i].w / 2 - x, pieces[i].y + 0.5 - y);
-    const nearest = [...free].sort((a, b) => distance(a) - distance(b))[0];
-    if (distance(nearest) <= 0.8 + pieces[nearest].w / 2) put(d.i, nearest);
-  };
-  const click = (i) => {
-    const dragged = drag.current?.moved;
-    drag.current = null;
-    if (!dragged) choose(i);
-  };
 
   return (
     <dialog ref={dialog} className="gentle-session builder" aria-label={`Construire ${object.name}`}
@@ -193,39 +245,14 @@ export function Builder({ box, onBuilt, onClose }) {
       <button className="gentle-close" aria-label="Fermer la construction" onClick={onClose}><X size={22} /></button>
       {done && <Confetti seed={pieces.length} count={60} />}
       <h2>{(done ? builtText(object) : goalText(object)).replaceAll(" !", "\u00a0!")}</h2>
-      <div className={`build-area ${done ? "build-done" : ""}`}>
-        {!done && (
-          <figure className="build-model">
-            <ObjectPicture object={object} />
-            <figcaption>Le modèle</figcaption>
-          </figure>
-        )}
-        <div className="lego-board build-board" ref={board} role="group" aria-label="Ta construction">
-          {pieces.map((p, i) => placed.has(i) && <i key={i} className="lego lego-placed" role="img" aria-label={`${describe(p)} posée`} style={{ ...look(p), ...place(p) }} />)}
-          {free.map((i) => (
-            <button key={i} className={`lego-slot ${misses >= 2 && chosen !== null && fits(chosen, i) ? "answer-glow" : ""}`} style={{ "--w": pieces[i].w, ...place(pieces[i]) }}
-              aria-label={`Place de ${pieces[i].w}, colonne ${pieces[i].x + 1}`} disabled={chosen === null} onClick={() => put(chosen, i)} />
-          ))}
-        </div>
-      </div>
+      <Assembly object={object} placed={placed} chosen={chosen} help={misses >= 2} message={message} onChoose={choose} onPut={put} />
       {done ? (
         <button className="gentle-primary" onClick={onClose}>La ranger sur mon étagère</button>
       ) : (
-        <>
-          <p className="build-message" role="status">{message || (chosen === null ? "Choisis une brique." : "Touche sa place.")}</p>
-          <div className="build-tray" role="group" aria-label="Tes briques">
-            {shuffled(free).map((i) => (
-              <button key={i} className="lego" aria-label={describe(pieces[i])} aria-pressed={chosen === i}
-                style={{ ...look(pieces[i]), ...(offset?.i === i ? { transform: `translate(${offset.x}px, ${offset.y}px)`, zIndex: 5 } : {}) }}
-                onPointerDown={(e) => startDrag(e, i)} onPointerMove={moveDrag} onPointerUp={endDrag}
-                onPointerCancel={() => { drag.current = null; setOffset(null); }} onClick={() => click(i)} />
-            ))}
-          </div>
-          <div className="build-foot">
-            <button className="show-again" onClick={() => say([goalText(object), BUILD_HELP])}><Volume2 size={18} /> Écouter</button>
-            <span>{placed.size} / {pieces.length} briques posées</span>
-          </div>
-        </>
+        <div className="build-foot">
+          <button className="show-again" onClick={() => say([goalText(object), BUILD_HELP])}><Volume2 size={18} /> Écouter</button>
+          <span>{placed.size} / {pieces.length} briques posées</span>
+        </div>
       )}
     </dialog>
   );

@@ -48,3 +48,8 @@
 .rc-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 9px; padding: 8px 0 16px; }
 .rc-end p { width: 100%; text-align: center; }
 .tv-open { display: block; margin: 22px auto 0; padding: 15px 24px; font-size: 18px; font-weight: 800; color: #1b4f85; background: #e3f0fc; border: 2px solid #a9cbec; border-bottom-width: 5px; border-radius: 16px; }
+.rc-build { --cell: min(38px, calc((100vw - 70px) / var(--cols)), calc((100dvh - 540px) / var(--rows))); user-select: none; -webkit-user-select: none; }
+.remote .rc-build .build-message { text-align: center; }
+.rc-count { text-align: center; }
+@media (min-width: 560px) { .rc-build { --cell: min(44px, calc((100dvh - 380px) / var(--rows))); } }
+@media (max-width: 559px) { .rc-build .build-area { flex-direction: column; align-items: center; gap: 10px; } .rc-build .build-model { --cell: 7px; } }
