@@ -7,11 +7,12 @@ export function useTele(isTv = false, onReturn) {
   const back = useRef(onReturn);
   back.current = onReturn;
   useEffect(() => {
+    const key = new URLSearchParams(location.search).get("cle");
     let source, timer, lost = false, over = false;
     const open = () => {
       clearTimeout(timer);
       source?.close();
-      source = new EventSource(isTv ? "/api/tele?ecran" : "/api/tele");
+      source = new EventSource(isTv ? `/api/tele?ecran${key ? `&cle=${encodeURIComponent(key)}` : ""}` : "/api/tele");
       source.onmessage = (event) => {
         if (lost) back.current?.();
         lost = false;

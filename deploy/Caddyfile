@@ -3,6 +3,43 @@
 	auto_https off
 }
 
+# A TV page without the password. {args[0]} tells the API which door the screen came through.
+(ecran_tele) {
+	# On a Chromecast, the Cast script talks to the device itself through localhost:8008.
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' ws://localhost:8008; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		-Server
+	}
+	@stream {
+		method GET
+		path /api/tele
+	}
+	handle @stream {
+		reverse_proxy taha-api:3000 {
+			header_up X-Taha-Porte {args[0]}
+		}
+	}
+	@page path / /tele
+	handle @page {
+		root * /srv
+		rewrite * /tele.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+	@files path /assets/* /voix/* /icons/* /tele-compat.js
+	handle @files {
+		root * /srv
+		encode zstd gzip
+		file_server
+	}
+	handle {
+		respond 404
+	}
+}
+
 :8080 {
 	# Deliberately contains no application or user data.
 	handle /healthz {
@@ -56,35 +93,11 @@
 # It only shows the current group game: no notebook, and no way to change anything.
 # compose.yaml publishes this port on the Mac alone unless TAHA_TV_BIND opens it to the home network.
 :8081 {
-	# On a Chromecast, the Cast script talks to the device itself through localhost:8008.
-	header {
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-		X-Frame-Options "DENY"
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' ws://localhost:8008; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-		-Server
-	}
-	@stream {
-		method GET
-		path /api/tele
-	}
-	handle @stream {
-		reverse_proxy taha-api:3000
-	}
-	@page path / /tele
-	handle @page {
-		root * /srv
-		rewrite * /tele.html
-		header Cache-Control "no-cache"
-		file_server
-	}
-	@files path /assets/* /voix/* /icons/* /tele-compat.js
-	handle @files {
-		root * /srv
-		encode zstd gzip
-		file_server
-	}
-	handle {
-		respond 404
-	}
+	import ecran_tele maison
+}
+
+# The same page for a TV away from home. The API only answers with the secret key of the link.
+# Published on the Mac alone; deploy/ouvrir-tele.sh --internet puts Tailscale Funnel in front of it.
+:8082 {
+	import ecran_tele internet
 }

@@ -52,7 +52,7 @@ function SendToTv({ adresse, tvs }) {
       {note && <p role="status">{note}</p>}
       {["none", "fail"].includes(state) && computer && <p>Télé AirPlay (Apple TV, Samsung, LG…) : sur un Mac, ouvrez le Centre de contrôle, puis « Recopie de l’écran », et utilisez la télé comme écran séparé. Touchez ensuite « Ouvrir sur l’écran branché ».</p>}
       {!adresse ? <p>Pour envoyer le jeu à un Chromecast ou une Google TV, lancez une fois sur le Mac mini : <b>bash deploy/ouvrir-tele.sh</b></p>
-        : <p>{!canCast() && "Pour envoyer le jeu sans fil, ouvrez cette page dans Chrome, sur un ordinateur ou un téléphone Android. "}Ou, dans le navigateur de la télé, ouvrez <b>{adresse.replace(/^http:\/\/|\/$/g, "")}</b>.</p>}
+        : (!canCast() || !adresse.includes("?")) && <p>{!canCast() && "Pour envoyer le jeu sans fil, ouvrez cette page dans Chrome, sur un ordinateur ou un téléphone Android. "}{!adresse.includes("?") && <>Ou, dans le navigateur de la télé, ouvrez <b>{adresse.replace(/^http:\/\/|\/$/g, "")}</b>.</>}</p>}
     </section>
   );
 }

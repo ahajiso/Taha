@@ -139,5 +139,26 @@ test("unusable settings are refused and names are cleaned", () => {
 test("the TV address sent to a Chromecast is a plain web address, or nothing", async () => {
   const { tvAddress } = await import("../server/tele.js");
   assert.equal(tvAddress("http://192.168.1.20:8788"), "http://192.168.1.20:8788/");
+  assert.equal(tvAddress("https://mac.ts.net:10000/?cle=abc"), "https://mac.ts.net:10000/?cle=abc");
   for (const bad of [undefined, "", "192.168.1.20", "javascript:alert(1)"]) assert.equal(tvAddress(bad), "");
+});
+
+test("from the Internet a screen needs the secret key, and no open screen ever receives it", async () => {
+  const { createTele } = await import("../server/tele.js");
+  const join = (tele, ...args) => {
+    const res = { status: 0, sent: "", writeHead(n) { this.status = n; return this; }, write(t) { this.sent += t; }, end() {}, on() {} };
+    tele.follow({}, res, ...args);
+    return res;
+  };
+  const tele = createTele("https://mac.ts.net:10000/?cle=secret", "secret");
+  for (const key of [undefined, "", "faux"]) assert.equal(join(tele, true, "internet", key).status, 404);
+  for (const screen of [join(tele, true, "internet", "secret"), join(tele, false, "maison"), join(tele, true, "maison")]) {
+    assert.equal(screen.status, 200);
+    assert.doesNotMatch(screen.sent, /secret/);
+  }
+  assert.match(join(tele, false).sent, /cle=secret/);
+  tele.close();
+  const closed = createTele("", "");
+  assert.equal(join(closed, true, "internet", "").status, 404);
+  closed.close();
 });
