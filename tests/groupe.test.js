@@ -103,3 +103,9 @@ test("unusable settings are refused and names are cleaned", () => {
   assert.ok(OBJECTS[game.object]);
   assert.equal(turnVoice("constructor"), turnVoice("Léa"));
 });
+
+test("the TV address sent to a Chromecast is a plain web address, or nothing", async () => {
+  const { tvAddress } = await import("../server/tele.js");
+  assert.equal(tvAddress("http://192.168.1.20:8788"), "http://192.168.1.20:8788/");
+  for (const bad of [undefined, "", "192.168.1.20", "javascript:alert(1)"]) assert.equal(tvAddress(bad), "");
+});

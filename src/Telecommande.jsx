@@ -6,6 +6,7 @@ import { ObjectPicture } from "./construction.jsx";
 import { ISLANDS, playSound } from "./fun.jsx";
 import { LENGTHS, MAX_PLAYERS, answerText, countMax, isComplete } from "./groupe.js";
 import { BeadTray, Brick, PaintShelf, TensBoard } from "./materiel.jsx";
+import { canCast, castTo, openOnScreen } from "./cast.js";
 import { useAwake, useTele } from "./useTele.js";
 import "./telecommande.css";
 
@@ -20,7 +21,40 @@ const load = () => {
 };
 const strings = (list) => Array.isArray(list) && list.every((x) => typeof x === "string");
 
-function Setup({ tvs, level, online, onStart }) {
+/** Tant qu'aucune télé ne suit la partie : l'envoyer, sans rien taper sur la télé. */
+function SendToTv({ adresse }) {
+  const [state, setState] = useState("");
+  const cast = async () => {
+    setState("wait");
+    try {
+      setState((await castTo(adresse)) ? "sent" : "");
+    } catch (error) {
+      console.warn("Chromecast", error);
+      setState("fail");
+    }
+  };
+  const open = async () => setState((await openOnScreen("/tele")) ? "opened" : "blocked");
+  const computer = !/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
+  const note = {
+    sent: "Envoyé. Le jeu s’ouvre sur la télé dans quelques secondes.",
+    fail: "Télé introuvable ou sans réponse. Vérifiez que cet appareil et la télé sont sur le même Wi-Fi, puis réessayez.",
+    opened: "L’écran du jeu est ouvert. S’il n’est pas sur la télé, glissez sa fenêtre dessus.",
+    blocked: "Le navigateur a bloqué la fenêtre. Autorisez-la, puis réessayez.",
+  }[state];
+  return (
+    <section className="rc-tv" aria-label="Connecter la télé">
+      <div className="rc-chips">
+        {canCast() && adresse && <button className="rc-chip" disabled={state === "wait"} onClick={cast}>{state === "wait" ? "Recherche de la télé…" : "📺 Envoyer à la télé"}</button>}
+        {computer && <button className="rc-chip" onClick={open}>🖥️ Ouvrir sur l’écran branché</button>}
+      </div>
+      {note && <p role="status">{note}</p>}
+      {!adresse ? <p>Pour envoyer le jeu à un Chromecast ou une Google TV, lancez une fois sur le Mac mini : <b>bash deploy/ouvrir-tele.sh</b></p>
+        : <p>{!canCast() && "Pour envoyer le jeu sans fil, ouvrez cette page dans Chrome, sur un ordinateur ou un téléphone Android. "}Ou, dans le navigateur de la télé, ouvrez <b>{adresse.replace(/^http:\/\/|\/$/g, "")}</b>.</p>}
+    </section>
+  );
+}
+
+function Setup({ tvs, adresse, level, online, onStart }) {
   const [saved] = useState(load);
   const [names, setNames] = useState(() => (strings(saved.names) ? [...new Set([...FRIENDS, ...saved.names])] : FRIENDS));
   const [players, setPlayers] = useState(() => (strings(saved.players) && saved.players.length ? saved.players : FRIENDS));
@@ -49,9 +83,7 @@ function Setup({ tvs, level, online, onStart }) {
   return (
     <>
       <h1>Jouer ensemble sur la télé</h1>
-      <p className={`rc-tv ${tvs ? "rc-on" : ""}`} role="status">
-        {tvs ? "📺 La télé est prête." : <>📺 Sur la télé, ouvrez <b>{location.host}/tele</b>. Depuis un ordinateur relié à la télé : <a href="/tele" target="_blank" rel="noreferrer">ouvrir l’écran télé ici</a>.</>}
-      </p>
+      {tvs ? <p className="rc-tv rc-on" role="status">📺 La télé est prête.</p> : <SendToTv adresse={adresse} />}
       <section>
         <h2>Qui joue ?</h2>
         <div className="rc-chips">
@@ -199,7 +231,7 @@ function Driving({ game, send }) {
 }
 
 export function Telecommande({ level, onClose }) {
-  const { online, tvs, game, send } = useTele();
+  const { online, tvs, adresse, game, send } = useTele();
   const [ending, setEnding] = useState(false);
   useAwake();
   const key = game ? game.phase === "fin" ? "fin" : "jeu" : "reglages";
@@ -216,7 +248,8 @@ export function Telecommande({ level, onClose }) {
         {game && <span role="status" className={tvs ? "rc-ok" : "rc-off"}>{tvs ? "📺 Télé connectée" : "📺 Télé absente"}</span>}
       </header>
       {online === false && <p className="rc-alert" role="alert">La connexion avec le jeu est coupée. Elle revient toute seule.</p>}
-      {online === null ? <p>La partie arrive…</p> : key === "reglages" ? <Setup tvs={tvs} level={level} online={online} onStart={start} />
+      {game && key === "jeu" && !tvs && <SendToTv adresse={adresse} />}
+      {online === null ? <p>La partie arrive…</p> : key === "reglages" ? <Setup tvs={tvs} adresse={adresse} level={level} online={online} onStart={start} />
         : key === "jeu" ? <Driving key={game.step} game={game} send={send} /> : (
           <div className="rc-done">
             <h1>Bravo à toute l’équipe{"\u00a0"}!</h1>

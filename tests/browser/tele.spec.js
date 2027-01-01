@@ -17,7 +17,7 @@ test.beforeAll(() => {
 });
 test.afterAll(() => rmSync(dist, { recursive: true, force: true }));
 test.beforeEach(async () => {
-  tele = createTele();
+  tele = createTele("http://192.168.1.20:8788");
   server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     const json = (body) => res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(body));
@@ -146,6 +146,34 @@ test("quick taps all reach the TV, and both screens recover the game after a rel
   await expect(phone.locator(".number-answer")).toHaveText("19");
   await tv.close();
   await expect(phone.getByText("Télé absente")).toBeVisible();
+});
+
+test("the game is sent to a Chromecast from the setup screen", async ({ browser }) => {
+  const { tv, phone } = await openBoth(browser);
+  await tv.close();
+  // Une fausse télé : le script de Google est remplacé par un récepteur qui note le message reçu.
+  await phone.route("https://www.gstatic.com/**", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `window.chrome.cast = { ApiConfig: class {}, SessionRequest: class { constructor(id) { window.receiver = id; } }, AutoJoinPolicy: {},
+      initialize: (config, ok) => ok(),
+      requestSession: (ok, ko) => window.refuse ? ko({ code: window.refuse }) : ok({ sendMessage: (channel, message, done) => { window.sent = message; done(); } }) };
+      window.__onGCastApiAvailable(true);`,
+  }));
+  await phone.evaluate(() => { window.chrome ??= {}; window.refuse = "receiver_unavailable"; });
+  const button = phone.getByRole("button", { name: "Envoyer à la télé" });
+  await button.click();
+  await expect(phone.getByText("Télé introuvable")).toBeVisible();
+  await phone.evaluate(() => { window.refuse = "cancel"; });
+  await button.click();
+  await expect(phone.getByText("Télé introuvable")).toHaveCount(0);
+  await expect(button).toBeEnabled();
+  await phone.evaluate(() => { window.refuse = ""; });
+  await button.click();
+  await expect(phone.getByText("Envoyé.")).toBeVisible();
+  expect(await phone.evaluate(() => window.sent)).toMatchObject({ url: "http://192.168.1.20:8788/", force: true });
+  const [screen] = await Promise.all([phone.waitForEvent("popup"), phone.getByRole("button", { name: "Ouvrir sur l’écran branché" }).click()]);
+  await expect(screen.getByText("La partie va bientôt commencer")).toBeVisible();
+  await expect(phone.getByText("La télé est prête.")).toBeVisible();
 });
 
 test("every question fits on the TV screen, with many players", async ({ browser }) => {

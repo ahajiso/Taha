@@ -38,14 +38,17 @@ Le nom et l’icône de l’appli (`/manifest.webmanifest` et `/icons/`) sont li
 
 L'adulte garde l'appli habituelle sur son téléphone. Pour l'écran de la télé, au choix :
 
-- **Un ordinateur relié à la télé** (câble HDMI, AirPlay, ou « Caster l'onglet » dans Chrome) : ouvrir `/tele` à l'adresse habituelle du site, par exemple `https://nom-du-mac.nom-du-tailnet.ts.net:8443/tele`. Rien à régler.
-- **Le navigateur de la télé** : elle n'est en général pas dans Tailscale. Le Mac peut lui montrer l'écran du jeu sur le réseau de la maison. Ajouter au fichier `.env`, à la racine de `/opt/Taha` :
+- **Un Chromecast ou une Google TV** : ouvrir l'appli dans Chrome, sur un ordinateur ou un téléphone Android, puis « Jouer ensemble sur la télé » et « Envoyer à la télé ». L'appareil et la télé doivent être sur le même réseau. Il faut avoir lancé une fois, sur le Mac mini :
 
   ```sh
-  TAHA_TV_BIND=0.0.0.0
+  cd /opt/Taha && bash deploy/ouvrir-tele.sh
   ```
 
-  Relancer `docker compose -f compose.yaml up -d --wait`, puis ouvrir sur la télé `http://adresse-du-mac:8788`. L'adresse du Mac (du type 192.168.1.20) est affichée par `ipconfig getifaddr en0` (ou `en1`).
+  Ce script note dans `.env` l'adresse du Mac sur le réseau de la maison (`TAHA_TV_ADRESSE`), ouvre le port 8788 à ce réseau (`TAHA_TV_BIND=0.0.0.0`) et relance l'appli. Le relancer si l'adresse du Mac change.
+- **Un écran branché à l'ordinateur** (câble HDMI ou AirPlay en bureau étendu) : « Ouvrir sur l'écran branché ». Chrome demande une fois l'autorisation de gérer les écrans. Rien à régler sur le Mac mini.
+- **Le navigateur de la télé** : après le même script, ouvrir `http://adresse-du-mac:8788`, affichée dans l'appli.
+
+L'envoi à la télé passe par le script Cast de Google (`www.gstatic.com`), chargé seulement quand on touche le bouton, et par DashCast, un récepteur public qui ouvre l'adresse sur la télé.
 
 Avec ce réglage, tout appareil du réseau de la maison peut voir la partie en cours, prénoms compris, sans mot de passe. Il ne peut ni lire le carnet, ni répondre, ni ouvrir le reste du site. Sans ce réglage, le port 8788 reste réservé au Mac.
 

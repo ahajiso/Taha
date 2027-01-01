@@ -11,6 +11,7 @@ import { LooseBricks, ObjectPicture } from "./construction.jsx";
 import { Buddy, Confetti, playSound, retry } from "./fun.jsx";
 import { GROUP_CHEERS, SHOWN, TEAM_CHEER, turnText, turnVoice } from "./groupe.js";
 import { Bricks, Clock, Coins, Disc, TenBars, Train } from "./materiel.jsx";
+import { keepReceiver } from "./cast.js";
 import { useAwake, useTele } from "./useTele.js";
 import { readQuestion, say, syllable } from "./voix.js";
 
@@ -288,3 +289,4 @@ function Tele() {
   );
 }
 createRoot(document.getElementById("tele")).render(<Tele />);
+keepReceiver().catch((error) => console.warn("Chromecast", error));

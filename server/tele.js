@@ -4,12 +4,22 @@ import { GroupError, createGame, gameView, play } from "../src/groupe.js";
 
 const MAX_SCREENS = 20;
 const FORGET = 6 * 3600e3;
-export function createTele() {
+/** L'adresse de l'écran télé sur le réseau de la maison, à envoyer à un Chromecast ; vide si elle n'est pas réglée. */
+export function tvAddress(value) {
+  try {
+    const url = new URL(value);
+    return /^https?:$/.test(url.protocol) ? `${url.origin}/` : "";
+  } catch {
+    return "";
+  }
+}
+export function createTele(address = process.env.TAHA_TV_ADRESSE) {
+  const adresse = tvAddress(address);
   const screens = new Map(); // réponse HTTP -> est-ce une télé ?
   const used = new Set();
   let game = null;
   let touched = 0;
-  const view = () => ({ tvs: [...screens.values()].filter(Boolean).length, game: game && gameView(game) });
+  const view = () => ({ tvs: [...screens.values()].filter(Boolean).length, adresse, game: game && gameView(game) });
   const write = (res) => res.write(`data: ${JSON.stringify(view())}\n\n`);
   const broadcast = () => {
     for (const res of screens.keys()) write(res);
