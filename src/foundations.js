@@ -712,6 +712,23 @@ export const isCurrentJourneyPlan = (plan) =>
 export function todayJourneyPlan(saved, generated) {
   return isCurrentJourneyPlan(saved) ? saved : generated;
 }
+/** Les plans du carnet, après une étape jouée sans le serveur : son plan du jour peut manquer ou différer. */
+export function plansWithStep(plans = [], attempt, attempts = []) {
+  const { day, round } = attempt;
+  const [id] = attempt.questionIds;
+  const saved = plans.find((p) => p.day === day && p.round === round);
+  if (saved?.questionIds.includes(id)) return plans;
+  // Les anciens parcours ne se jouent plus : seuls ceux d'aujourd'hui peuvent être complétés.
+  if (![200, 201, 202].includes(round)) return null;
+  let plan = isCurrentJourneyPlan(saved) ? saved : createJourneyPlan(day, round - 199, attempts);
+  if (!plan.questionIds.includes(id)) {
+    const done = new Set(attempts.filter((a) => a.day === day && a.round === round).flatMap((a) => a.questionIds));
+    const { theme } = byId.get(id).hands;
+    const replaced = plan.questionIds.find((other) => !done.has(other) && byId.get(other)?.hands.theme === theme);
+    plan = { ...plan, questionIds: plan.questionIds.map((other) => (other === replaced ? id : other)) };
+  }
+  return saved ? plans.map((p) => (p === saved ? plan : p)) : [...plans, plan];
+}
 export function journeyThemePlan(plan, theme) {
   return {
     ...plan,

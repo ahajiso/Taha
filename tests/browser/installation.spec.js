@@ -90,6 +90,28 @@ test("the app opens and speaks from the device when the server is down", async (
   expect(copied.filter((url) => url.includes("/api/"))).toEqual([]);
 });
 
+test("a new day can be played without the server, then joins the carnet", async ({ page }) => {
+  await openInstalled(page);
+  await page.route("**/api/**", (route) => route.abort());
+  await page.clock.setFixedTime(new Date(Date.now() + 86400000));
+  await page.reload();
+  await page.getByRole("button", { name: "Gagner des briques" }).click();
+  await expect(page.locator(".gentle-session")).toBeVisible();
+  const day = await page.evaluate(() => {
+    const plans = JSON.parse(localStorage.getItem("taha-server-cache-v1")).dailyPlans;
+    return { count: plans.length, steps: plans.at(-1).questionIds.length };
+  });
+  expect(day).toEqual({ count: 2, steps: 24 });
+});
+
+test("an error stays in sight wherever the child has scrolled", async ({ page }) => {
+  await openInstalled(page);
+  await page.route("**/api/atelier", (route) => route.fulfill({ status: 400, json: { error: "Essaie encore." } }));
+  await page.locator(".island-card").first().click();
+  await expect(page.locator(".home-toast")).toHaveText("Essaie encore.");
+  await expect(page.locator(".home-toast")).toBeInViewport();
+});
+
 test("the password page is requested by the browser itself, not by the offline copy", async ({ page }) => {
   await openInstalled(page);
   mode = "locked";

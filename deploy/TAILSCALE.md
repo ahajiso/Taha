@@ -30,7 +30,7 @@ Tailscale doit être actif sur l’appareil, et le site ouvert avec son adresse 
 - **iPhone et iPad** : dans Safari, bouton Partager (parfois dans le menu « ••• »), puis « Sur l’écran d’accueil » et « Ajouter ».
 - **Android** : dans Chrome, bouton « Installer l’appli » de l’espace parent, ou menu « ⋮ » puis « Ajouter à l’écran d’accueil ».
 
-L’appli installée garde l’interface et les voix (environ 13 Mo) sur l’appareil. Si le Mac ne répond pas, elle s’ouvre quand même ; un parcours déjà préparé dans la journée reste jouable et ses étapes sont envoyées au retour de la connexion. Les nouvelles versions s’installent toutes seules, quand l’appli est quittée et qu’aucune activité n’est en cours. Le mot de passe du site peut être redemandé après une fermeture complète.
+L’appli installée garde l’interface et les voix (environ 13 Mo) sur l’appareil. Si le Mac ne répond pas, elle s’ouvre quand même et prépare elle-même les défis du jour ; les étapes jouées sont envoyées au retour de la connexion. Si le message « Le carnet se reconnecte » reste affiché, vérifier d’abord que Tailscale est activé sur l’appareil. Les nouvelles versions s’installent toutes seules, quand l’appli est quittée et qu’aucune activité n’est en cours. Le mot de passe du site peut être redemandé après une fermeture complète.
 
 Le nom et l’icône de l’appli (`/manifest.webmanifest` et `/icons/`) sont lisibles sans mot de passe, car le téléphone les demande sans l’envoyer. Le reste du site demande toujours le mot de passe.
 

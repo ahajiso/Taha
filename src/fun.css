@@ -416,3 +416,7 @@
 @media (prefers-reduced-motion: reduce) {
   .build-open, .lego-placed, .won-bricks .loose-bricks, .build-done .build-board { animation: none; }
 }
+
+.play-open { display: block; margin-top: 12px; padding: 12px 20px; font-size: 18px; animation: none; }
+/* Toujours visible, même quand l'île touchée est loin du bas de la page. */
+.home-toast { position: fixed; z-index: 20; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); margin: 0 auto; font-size: 17px; font-weight: 700; color: #5e5228; border: 2px solid #ecd9a0; box-shadow: 0 6px 24px #3b2f1033; }

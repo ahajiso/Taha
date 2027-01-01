@@ -1,4 +1,4 @@
-import { journeyThemePlan } from "./foundations.js";
+import { createJourneyPlan, diversifyJourneyPlan, journeyThemePlan, todayJourneyPlan } from "./foundations.js";
 import { dailyMission, dayKey } from "./daily.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { emptyProgress, STORAGE_KEY, validateProgress } from "./progress.js";
@@ -6,6 +6,9 @@ const CACHE_KEY = "taha-server-cache-v1";
 export const LOGIN_KEY = "taha-connexion-demandee";
 const BUILDS_KEY = "taha-pending-constructions-v1";
 const PENDING_KEY = "taha-pending-attempts-v1";
+const UNREACHABLE = "L’appli n’arrive pas à joindre la maison. Demande à un adulte de vérifier Tailscale.";
+/** Le serveur n'a pas répondu, ou pas lui-même : l'appareil peut continuer seul. */
+class UnreachableError extends Error {}
 const sameBuild = (a, b) => a.day === b.day && a.object === b.object;
 function localRead(key, fallback) {
   try {
@@ -75,22 +78,27 @@ export function useProgress() {
     },
     [publish],
   );
-  async function request(path, method = "GET", body) {
+  async function request(path, method = "GET", body, patience = 12000) {
     const response = await fetch(`/api/${path}`, {
       method,
       credentials: "same-origin",
       cache: "no-store",
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(patience),
+    }).catch(() => {
+      throw new UnreachableError(UNREACHABLE);
     });
     setNeedsLogin(response.status === 401);
     let data;
     try {
       data = await response.json();
     } catch {
-      throw new Error("Le serveur du carnet est indisponible.");
+      if (response.status === 401)
+        throw new Error("Le mot de passe est redemandé. Ferme l’appli puis rouvre-la avec un adulte.");
+      throw new UnreachableError(UNREACHABLE);
     }
+    if (response.status >= 500) throw new UnreachableError(data.error || UNREACHABLE);
     if (!response.ok)
       throw new Error(data.error || "Le serveur du carnet est indisponible.");
     return data;
@@ -213,18 +221,22 @@ export function useProgress() {
   };
   const startAtelier = async (theme) => {
     try {
-      const payload = await request("atelier", "POST", { theme });
+      const payload = await request("atelier", "POST", { theme }, 5000);
       accept(payload);
       return dailyMission(payload.plan);
     } catch (error) {
-      const p = server.current.progress.dailyPlans?.find(
-        (p) =>
-          p.day === dayKey() &&
-          p.round === 199 + (server.current.progress.foundationLevel || 1) &&
-          p.questionIds.length === 24,
-      );
-      if (p) return dailyMission(journeyThemePlan(p, theme));
-      throw error;
+      if (!(error instanceof UnreachableError)) throw error;
+      // Sans le serveur, l'appareil prépare le même parcours ; le carnet l'adopte à la première étape reçue.
+      const { progress: known, revision } = server.current;
+      const attempts = [...known.attempts, ...pending.current];
+      const plans = known.dailyPlans || [];
+      const fresh = createJourneyPlan(dayKey(), known.foundationLevel || 1, attempts);
+      const saved = plans.find((p) => p.day === fresh.day && p.round === fresh.round);
+      const plan = diversifyJourneyPlan(todayJourneyPlan(saved, fresh), attempts);
+      server.current = { revision, progress: { ...known, dailyPlans: [...plans.filter((p) => p !== saved), plan] } };
+      publish();
+      setStatus("offline");
+      return dailyMission(journeyThemePlan(plan, theme));
     }
   };
   const setFoundationLevel = async (level) => {

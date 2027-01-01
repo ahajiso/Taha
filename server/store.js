@@ -4,6 +4,7 @@ import {
   journeyThemePlan,
   foundationLabel,
   isCurrentJourneyPlan,
+  plansWithStep,
 } from "../src/foundations.js";
 import pg from "pg";
 import { readFileSync } from "node:fs";
@@ -92,15 +93,13 @@ export async function createStore() {
         attempts: [attempt],
       }).attempts[0];
       return change(({ progress }) => {
+        let dailyPlans = progress.dailyPlans;
         if (clean.missionId === DAILY_ID) {
           const isHands = clean.questionIds.length === 1;
+          if (isHands)
+            dailyPlans = plansWithStep(dailyPlans, clean, progress.attempts);
           const plan = isHands
-            ? progress.dailyPlans?.find(
-                (p) =>
-                  p.day === clean.day &&
-                  p.round === clean.round &&
-                  p.questionIds.includes(clean.questionIds[0]),
-              )
+            ? dailyPlans
             : createDailyPlan(progress, clean.day, clean.round);
           if (
             !plan ||
@@ -128,7 +127,11 @@ export async function createStore() {
             );
           return null;
         }
-        return { ...progress, attempts: [...progress.attempts, clean] };
+        return {
+          ...progress,
+          ...(dailyPlans ? { dailyPlans } : {}),
+          attempts: [...progress.attempts, clean],
+        };
       });
     },
     /** Un objet du jour assemblé ; l'envoyer deux fois ne change rien. */

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   foundationQuestions,
   createFoundationPlan,
+  createJourneyPlan,
+  plansWithStep,
 } from "../src/foundations.js";
 import {
   emptyProgress,
@@ -285,4 +287,23 @@ test("math stays at CP level, and retired questions leave today's plan but not t
   assert.ok(!repaired.questionIds.slice(1).some((id) => RETIRED.has(id)));
   assert.equal(new Set(repaired.questionIds).size, 24);
   assert.equal(validateProgress({ ...emptyProgress(), dailyPlans: [repaired], attempts: [kept] }).attempts.length, 1);
+});
+
+test("steps played without the server are always accepted by the carnet", () => {
+  const day = "2026-12-29";
+  const step = (id, round = 200) => ({ day, round, questionIds: [id] });
+  const local = createJourneyPlan(day, 1, []);
+  // Le serveur n'avait encore rien préparé : il retrouve le même parcours.
+  const created = plansWithStep(undefined, step(local.questionIds[5]), []);
+  assert.deepEqual(created, [local]);
+  assert.equal(plansWithStep(created, step(local.questionIds[6]), []), created);
+  // Un autre appareil avait un parcours différent : l'étape y prend une place, sans toucher aux étapes faites.
+  const theme = (id) => foundationQuestions.find((q) => q.id === id).hands.theme;
+  const other = createJourneyPlan("2026-12-20", 1, []).questionIds.find((id) => !local.questionIds.includes(id));
+  const first = local.questionIds.find((id) => theme(id) === theme(other));
+  const [merged] = plansWithStep([local], step(other), [step(first)]);
+  assert.equal(merged.questionIds.length, 24);
+  assert.ok(merged.questionIds.includes(other) && merged.questionIds.includes(first));
+  // Les très anciens parcours restent refusés.
+  assert.equal(plansWithStep([], step(plan.questionIds[0], 100), []), null);
 });
