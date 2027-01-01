@@ -24,7 +24,7 @@ export async function createApp() {
       if (req.method === "GET" && path === "/api/progress")
         return send(200, await store.read());
       if (req.method === "GET" && path === "/api/tele")
-        return tele.follow(req, res, searchParams.has("ecran"));
+        return tele.follow(req, res, searchParams.has("ecran"), req.headers["x-taha-porte"], searchParams.get("cle") || "");
       if (!["POST", "PATCH", "PUT"].includes(req.method))
         return send(404, { error: "Route inconnue." });
       if (req.headers["sec-fetch-site"] === "cross-site")

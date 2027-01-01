@@ -27,6 +27,7 @@ services:
       TAHA_API_HOST: 0.0.0.0
       TAHA_API_PORT: 3000
       TAHA_TV_ADRESSE: "${TAHA_TV_ADRESSE:-}"
+      TAHA_TV_CLE: "${TAHA_TV_CLE:-}"
       PGHOST: taha-db
       PGPORT: 5432
       PGUSER: taha
@@ -65,6 +66,8 @@ services:
       - "127.0.0.1:${TAHA_PORT:-8787}:8080"
       # L'écran télé du jeu à plusieurs, sans mot de passe. TAHA_TV_BIND=0.0.0.0 l'ouvre au réseau de la maison.
       - "${TAHA_TV_BIND:-127.0.0.1}:${TAHA_TV_PORT:-8788}:8081"
+      # Le même écran pour Internet : il exige la clé du lien. Réservé au Mac ; seul « ouvrir-tele.sh --internet » le publie.
+      - "127.0.0.1:${TAHA_TV_PUBLIC_PORT:-8789}:8082"
     secrets:
       - access_users
     depends_on:

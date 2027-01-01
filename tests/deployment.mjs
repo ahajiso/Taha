@@ -101,6 +101,7 @@ try {
   };
   const port = await freePort();
   const tvPort = await freePort();
+  const publicPort = await freePort();
   const override = join(temp, "compose.override.json");
   await writeFile(
     override,
@@ -125,6 +126,8 @@ try {
   process.env.TAHA_PORT = String(port);
   process.env.TAHA_TV_PORT = String(tvPort);
   process.env.TAHA_TV_ADRESSE = `http://192.0.2.1:${tvPort}`;
+  process.env.TAHA_TV_CLE = "cle-de-test";
+  process.env.TAHA_TV_PUBLIC_PORT = String(publicPort);
   process.env.TAHA_PROXY_NETWORK = network;
   run("docker", ["network", "create", network]);
   networkCreated = true;
@@ -291,9 +294,15 @@ try {
   assert.match(await (await fetch(tvBase)).text(), /<div id="tele">/);
   for (const path of ["/index.html", "/sw.js", "/api/progress", "/api/health", "/api/tele/x", "/api/../api/progress"])
     assert.equal((await fetch(tvBase + path)).status, 404, path);
+  // La porte Internet : la même page, mais rien ne répond sans la clé, même en imitant l'autre porte.
+  const publicBase = `http://127.0.0.1:${publicPort}`;
+  assert.match(run("docker", [...composeArgs, "port", "taha-app", "8082"]), /^127\.0\.0\.1:/);
+  for (const path of ["/index.html", "/sw.js", "/api/progress", "/api/health", "/api/tele", "/api/tele?ecran&cle=faux"])
+    assert.equal((await fetch(publicBase + path, { headers: { "X-Taha-Porte": "maison" } })).status, 404, path);
   const partie = { players: ["Taha", "Enzo"], themes: ["observer"], level: 1, length: 6 };
   const start = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ a: "commencer", partie }) };
   assert.equal((await fetch(`${tvBase}/api/tele`, start)).status, 404);
+  assert.equal((await fetch(`${publicBase}/api/tele?cle=cle-de-test`, start)).status, 404);
   assert.equal((await fetch(`${base}/api/tele`, start)).status, 401);
   assert.equal((await fetch(`${base}/tele`)).status, 401);
   assert.equal((await api("tele", "POST", { a: "commencer", partie: {} })).status, 400);
@@ -304,6 +313,10 @@ try {
   const tvErrors = [];
   tvPage.on("pageerror", (error) => tvErrors.push(error.message));
   tvPage.on("console", (m) => m.type() === "error" && tvErrors.push(m.text()));
+  const away = await (await browser.newContext()).newPage();
+  await away.goto(`${publicBase}/?cle=cle-de-test`);
+  await away.getByText("Un adulte ouvre l’appli").waitFor();
+  await away.context().close();
   await tvPage.goto(tvBase);
   await tvPage.getByText("La partie va bientôt commencer").waitFor();
   const begun = (await api("tele", "POST", { a: "commencer", partie })).body;
@@ -317,7 +330,7 @@ try {
   const remote = await (await browser.newContext({ httpCredentials: { username: "parent", password } })).newPage();
   await remote.goto(base);
   await remote.getByRole("button", { name: "Jouer ensemble sur la télé" }).click();
-  await remote.getByText("La télé est prête.").waitFor();
+  await remote.getByText("Un écran est prêt.").waitFor();
   await remote.context().close();
   await tvPage.context().close();
   assert.deepEqual(tvErrors, []);

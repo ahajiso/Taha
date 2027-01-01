@@ -48,6 +48,14 @@ L'adulte garde l'appli habituelle sur son téléphone. Pour l'écran de la tél�
 - **Un écran branché à l'ordinateur** (câble HDMI ou AirPlay en bureau étendu) : « Ouvrir sur l'écran branché ». Chrome demande une fois l'autorisation de gérer les écrans. Rien à régler sur le Mac mini.
 - **Le navigateur de la télé** : après le même script, ouvrir `http://adresse-du-mac:8788`, affichée dans l'appli.
 
+**Une télé hors de la maison** (vacances, famille) ne peut pas joindre le Mac sur son réseau local. Pour que « Envoyer à la télé » marche partout :
+
+```sh
+cd /opt/Taha && bash deploy/ouvrir-tele.sh --internet
+```
+
+Le script met l'écran du jeu sur Internet, avec Tailscale Funnel (port 10000), derrière un lien secret que seule l'appli protégée connaît. Sans ce lien, on ne voit qu'une page d'attente, sans partie ni prénom. Le carnet, les réponses et le reste du site n'y sont pas accessibles. Si Tailscale demande d'activer Funnel, suivre le lien affiché, puis relancer la commande. `bash deploy/ouvrir-tele.sh --fermer` referme tout ; relancer `--internet` change le lien.
+
 L'envoi à la télé passe par le script Cast de Google (`www.gstatic.com`), chargé seulement quand on touche le bouton, et par DashCast, un récepteur public qui ouvre l'adresse sur la télé.
 
 Avec ce réglage, tout appareil du réseau de la maison peut voir la partie en cours, prénoms compris, sans mot de passe. Il ne peut ni lire le carnet, ni répondre, ni ouvrir le reste du site. Sans ce réglage, le port 8788 reste réservé au Mac.

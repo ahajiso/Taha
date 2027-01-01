@@ -287,7 +287,8 @@ function Waiting({ online }) {
   return (
     <main className="tv-wait">
       <h1>Les petits explorateurs</h1>
-      <div className="buddies">{FRIENDS.map((name) => <Buddy key={name} name={name} caption />)}</div>
+      {/* Sans la clé du lien, un passant ne voit aucun prénom. */}
+      <div className="buddies">{online && FRIENDS.map((name) => <Buddy key={name} name={name} caption />)}</div>
       <h2>La partie va bientôt commencer{"\u00a0"}!</h2>
       <p>{online === false ? "La télé cherche le jeu…" : <>Un adulte ouvre l’appli sur son téléphone ou sa tablette, puis touche <b>«{"\u00a0"}Jouer ensemble sur la télé{"\u00a0"}»</b>.</>}</p>
     </main>
