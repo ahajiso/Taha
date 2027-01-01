@@ -124,6 +124,7 @@ try {
   ];
   process.env.TAHA_PORT = String(port);
   process.env.TAHA_TV_PORT = String(tvPort);
+  process.env.TAHA_TV_ADRESSE = `http://192.0.2.1:${tvPort}`;
   process.env.TAHA_PROXY_NETWORK = network;
   run("docker", ["network", "create", network]);
   networkCreated = true;
@@ -296,6 +297,7 @@ try {
   assert.equal((await fetch(`${base}/api/tele`, start)).status, 401);
   assert.equal((await fetch(`${base}/tele`)).status, 401);
   assert.equal((await api("tele", "POST", { a: "commencer", partie: {} })).status, 400);
+  assert.equal((await api("tele", "POST", { a: "terminer" })).body.adresse, `http://192.0.2.1:${tvPort}/`);
 
   browser = await chromium.launch({ executablePath, headless: true });
   const tvPage = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();

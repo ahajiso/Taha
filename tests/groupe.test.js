@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { OBJECTS } from "../src/constructions.js";
+import { OBJECTS, TOO_LONG, TOO_SHORT, WRONG_COLOR, freeSlots, misfit } from "../src/constructions.js";
 import { colorOf, colorStage } from "../src/aventures.js";
 import {
   GroupError, answerText, countMax, createGame, emptyAnswer, gameView, goodAnswer, groupQuestions, isComplete, isRight, play, rightAnswer, turnVoice,
@@ -38,7 +38,7 @@ test("a game gives everyone a turn, varies the islands and always finishes the o
   const used = new Set();
   const game = createGame(wish, used);
   const turns = [], themes = [], ids = [];
-  while (game.phase !== "fin") {
+  while (game.phase !== "construire") {
     turns.push(gameView(game).player);
     themes.push(game.theme);
     ids.push(game.questionId);
@@ -51,11 +51,43 @@ test("a game gives everyone a turn, varies the islands and always finishes the o
   assert.equal(gameView(game).bricks, OBJECTS.fusee.pieces.length);
 });
 
+test("the won bricks are put down one each, from the bottom, and every object can be finished", () => {
+  for (const object of Object.values(OBJECTS)) {
+    const game = { ...createGame({ ...wish, players: ["Taha", "Enzo", "Idriss"], object: object.id }), phase: "construire", turn: 0 };
+    for (let n = 0; n < object.pieces.length; n++) {
+      assert.equal(gameView(game).player, ["Taha", "Enzo", "Idriss"][n % 3]);
+      const [slot] = freeSlots(object, new Set(game.placed));
+      const { step } = game;
+      assert.ok(play(game, { a: "prendre", step, brick: slot }));
+      assert.ok(play(game, { a: "poser", step, brick: slot, slot }));
+      assert.equal(play(game, { a: "poser", step, brick: slot, slot }), false, "un double appui ne joue pas pour le suivant");
+    }
+    assert.equal(game.phase, "fin");
+  }
+});
+
+test("a brick that does not fit stays in the box, and the same child tries again", () => {
+  const object = OBJECTS.train;
+  const game = { ...createGame({ ...wish, object: "train" }), phase: "construire", turn: 0 };
+  const top = object.pieces.length - 1;
+  assert.equal(play(game, { a: "poser", step: game.step, brick: top, slot: top }), false, "on commence par le bas");
+  assert.equal(play(game, { a: "prendre", step: game.step, brick: "0" }), false);
+  const free = freeSlots(object, new Set());
+  const [brick, slot] = free.flatMap((a) => free.map((b) => [a, b])).find(([a, b]) => misfit(object, a, b));
+  play(game, { a: "poser", step: game.step, brick, slot });
+  assert.ok([TOO_LONG, TOO_SHORT, WRONG_COLOR].includes(game.why));
+  assert.deepEqual([game.placed.length, game.tries, game.turn], [0, 1, 0]);
+  play(game, { a: "joueur", step: game.step });
+  assert.deepEqual([game.turn, game.why, game.tries], [1, "", 0]);
+  play(game, { a: "finir", step: game.step });
+  assert.deepEqual([game.phase, game.placed.length], ["fin", object.pieces.length]);
+});
+
 test("base colours come before black and white, then mixes of mixes", () => {
   for (let i = 0; i < 20; i++) {
     const used = new Set();
     const game = createGame({ ...wish, themes: ["couleurs"], level: 3, length: 6 }, used);
-    for (let n = 0; game.phase !== "fin"; n++) {
+    for (let n = 0; game.phase !== "construire"; n++) {
       assert.ok(colorStage(colorOf(questionOf(game))) <= n);
       solve(game, used);
       play(game, { a: "suivant", step: game.step }, used);
@@ -102,4 +134,10 @@ test("unusable settings are refused and names are cleaned", () => {
   assert.deepEqual(game.players, ["bLéa", "Léa"]);
   assert.ok(OBJECTS[game.object]);
   assert.equal(turnVoice("constructor"), turnVoice("Léa"));
+});
+
+test("the TV address sent to a Chromecast is a plain web address, or nothing", async () => {
+  const { tvAddress } = await import("../server/tele.js");
+  assert.equal(tvAddress("http://192.168.1.20:8788"), "http://192.168.1.20:8788/");
+  for (const bad of [undefined, "", "192.168.1.20", "javascript:alert(1)"]) assert.equal(tvAddress(bad), "");
 });

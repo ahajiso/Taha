@@ -26,6 +26,7 @@ services:
     environment:
       TAHA_API_HOST: 0.0.0.0
       TAHA_API_PORT: 3000
+      TAHA_TV_ADRESSE: "${TAHA_TV_ADRESSE:-}"
       PGHOST: taha-db
       PGPORT: 5432
       PGUSER: taha

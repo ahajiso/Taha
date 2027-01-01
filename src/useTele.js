@@ -1,9 +1,9 @@
 // Le lien avec la partie en cours : reçoit l'état en direct, envoie les gestes de l'adulte.
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** { online, tvs, game } ; « online » vaut null avant le premier état reçu. */
+/** { online, tvs, adresse, game } ; « online » vaut null avant le premier état reçu. */
 export function useTele(isTv = false, onReturn) {
-  const [state, setState] = useState({ online: null, tvs: 0, game: null });
+  const [state, setState] = useState({ online: null, tvs: 0, adresse: "", game: null });
   const back = useRef(onReturn);
   back.current = onReturn;
   useEffect(() => {

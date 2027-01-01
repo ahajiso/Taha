@@ -6,11 +6,12 @@ import "./gentle.css";
 import "./fun.css";
 import "./tele.css";
 import { FRIENDS, PAINTS } from "./aventures.js";
-import { OBJECTS, builtText, goalText } from "./constructions.js";
-import { LooseBricks, ObjectPicture } from "./construction.jsx";
+import { BUILD_HELP, OBJECTS, builtText, goalText } from "./constructions.js";
+import { AssemblyPicture, LooseBricks, ObjectPicture } from "./construction.jsx";
 import { Buddy, Confetti, playSound, retry } from "./fun.jsx";
 import { GROUP_CHEERS, SHOWN, TEAM_CHEER, turnText, turnVoice } from "./groupe.js";
 import { Bricks, Clock, Coins, Disc, TenBars, Train } from "./materiel.jsx";
+import { keepReceiver } from "./cast.js";
 import { useAwake, useTele } from "./useTele.js";
 import { readQuestion, say, syllable } from "./voix.js";
 
@@ -26,6 +27,20 @@ function useVoice(game) {
     before.current = g;
     if (!g) return;
     const h = g.question.hands;
+    if (g.phase === "construire") {
+      const team = g.players.length > 1;
+      if (old?.phase !== "construire" || g.replay !== old.replay) return void say([goalText(OBJECTS[g.object]), BUILD_HELP, team && turnVoice(g.player)]);
+      if (g.tries > old.tries) {
+        playSound("oops");
+        return void say(g.why);
+      }
+      if (g.step !== old.step) {
+        playSound(g.placed.length > old.placed.length ? "click" : "tap");
+        return void (team && say(turnVoice(g.player)));
+      }
+      if (g.chosen !== null && g.chosen !== old.chosen) playSound("tap");
+      return;
+    }
     if (!old || old.step !== g.step || old.object !== g.object) {
       if (g.phase === "fin") {
         playSound("fanfare");
@@ -186,19 +201,38 @@ function Team({ game }) {
     </div>
   );
 }
+/** L'objet à construire et la boîte de briques gagnées : elles sont posées à la fin, chacun son tour. */
 function Site({ game }) {
   const object = OBJECTS[game.object];
-  const cell = Math.min(23, Math.floor(236 / object.cols), Math.floor(300 / object.rows.length));
+  const building = game.phase === "construire";
+  const count = building ? game.placed.length : game.bricks;
+  const cell = Math.min(23, Math.floor(236 / object.cols), Math.floor((building ? 340 : 240) / object.rows.length));
   return (
     <aside className="tv-site">
-      <strong>{object.name[0].toUpperCase() + object.name.slice(1)}</strong>
-      <div className="tv-plot" style={{ "--cell": `${cell}px` }}>
-        <ObjectPicture object={object} className="tv-ghost" />
-        <ObjectPicture object={{ ...object, pieces: object.pieces.slice(0, game.bricks) }} />
-      </div>
-      <span className="tv-bar"><i style={{ width: `${(100 * game.bricks) / object.pieces.length}%` }} /></span>
-      <span>{game.bricks} / {object.pieces.length} briques</span>
+      <strong>{building ? "Le modèle" : object.name[0].toUpperCase() + object.name.slice(1)}</strong>
+      <div className="tv-plot" style={{ "--cell": `${cell}px` }}><ObjectPicture object={object} /></div>
+      {!building && <div className="tv-box"><LooseBricks pieces={object.pieces.slice(0, game.bricks)} /></div>}
+      <span className="tv-bar"><i style={{ width: `${(100 * count) / object.pieces.length}%` }} /></span>
+      <span>{count} / {object.pieces.length} briques</span>
     </aside>
+  );
+}
+function Building({ game }) {
+  const object = OBJECTS[game.object];
+  const cell = Math.min(38, Math.floor(372 / object.rows.length));
+  return (
+    <div className="tv-game">
+      <header className="tv-top">
+        <Team game={game} />
+        <span className="tv-step">La construction</span>
+      </header>
+      <main className="tv-main tv-building" style={{ "--cell": `${cell}px`, "--cols": object.cols, "--rows": object.rows.length }}>
+        <p className="tv-turn">{spaced(turnText(game.player))}</p>
+        <div className="tv-body"><AssemblyPicture object={object} placed={new Set(game.placed)} chosen={game.chosen} help={game.tries >= 2} /></div>
+        <div className="tv-foot" role="status"><b>{game.why || (game.chosen === null ? "Choisis une brique sur le téléphone." : "Maintenant, trouve sa place.")}</b></div>
+      </main>
+      <Site game={game} />
+    </div>
   );
 }
 function Playing({ game }) {
@@ -281,10 +315,11 @@ function Tele() {
   }, []);
   return (
     <div className="tv-stage" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
-      {!game ? <Waiting online={online} /> : game.phase === "fin" ? <Over game={game} /> : <Playing game={game} />}
+      {!game ? <Waiting online={online} /> : game.phase === "fin" ? <Over game={game} /> : game.phase === "construire" ? <Building game={game} /> : <Playing game={game} />}
       {online === false && game && <p className="tv-lost">La connexion revient…</p>}
       <SoundButton />
     </div>
   );
 }
 createRoot(document.getElementById("tele")).render(<Tele />);
+keepReceiver().catch((error) => console.warn("Chromecast", error));

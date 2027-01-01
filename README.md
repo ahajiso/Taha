@@ -48,6 +48,8 @@ Les enfants regardent la télé et répondent à voix haute ; un adulte saisit l
 
 Chacun répond à son tour, puis une question revient à toute l'équipe. Chaque défi ajoute des briques à un objet commun, toujours terminé à la fin : il n'y a ni classement ni perdant. L'adulte peut répéter la question, donner un indice, compter les dessins un à un avec les enfants, passer au joueur suivant, changer de question ou montrer la réponse.
 
+- Chaque défi réussi remplit la boîte de briques. À la fin, les enfants se passent l'appareil de l'adulte et posent une brique chacun leur tour ; la télé montre la construction en direct.
+- « Envoyer à la télé » ouvre l'écran du jeu sur un Chromecast, « Ouvrir sur l'écran branché » sur une télé reliée à l'ordinateur.
 - Écran de la télé : `/tele`. Voir [comment l'ouvrir sur une télé](deploy/TAILSCALE.md#le-jeu-à-plusieurs-sur-la-télé).
 - Il y a une seule partie à la fois, gardée en mémoire par l'API : elle survit au rechargement des écrans, pas au redémarrage du serveur. Elle n'ajoute rien au carnet de Taha.
 - `src/groupe.js` : règles et choix des questions ; `server/tele.js` : partie en cours et diffusion (SSE) ; `src/tele.jsx` : écran de la télé ; `src/Telecommande.jsx` : appareil de l'adulte.

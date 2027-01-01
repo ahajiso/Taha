@@ -103,8 +103,13 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #dff1fb; }
 .tv-site { position: absolute; right: 36px; top: 126px; width: 272px; height: 556px; padding: 18px; display: flex; flex-direction: column; align-items: center; border: 4px solid #f2d27a; border-radius: 26px; background: #fffefa; text-align: center; }
 .tv-site > strong { font-size: 25px; font-weight: 900; line-height: 1.15; }
 .tv-plot { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; }
-.tv-plot .lego-board + .lego-board { position: absolute; }
-.tv-ghost { opacity: 0.17; }
+.tv-box { width: 100%; min-height: 96px; margin-bottom: 12px; padding: 8px; border-radius: 16px; background: #faf1dc; }
+.tv-box .loose-bricks { --cell: 11px; margin: 0; justify-content: center; }
+.tv-box .loose-bricks .lego { margin: 3px 2px; }
+.tv-building .lego-placed { animation: brick-drop 0.3s ease-in; }
+.tv-bricks { display: flex; align-items: center; justify-content: center; min-height: 66px; padding: 14px 20px 8px; border-radius: 20px; background: #faf1dc; }
+.tv-bricks .lego { margin: 0 12px; }
+.tv-bricks .tv-taken { outline: 6px solid #1f5f9e; outline-offset: 5px; }
 .tv-bar { width: 100%; height: 18px; border-radius: 9px; overflow: hidden; background: #e3e8dc; }
 .tv-bar i { display: block; height: 100%; background: #3f9d55; }
 

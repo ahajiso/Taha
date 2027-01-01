@@ -29,12 +29,13 @@
 
 		root * /srv
 		encode zstd gzip
+		# www.gstatic.com serves Google's Cast script, loaded only when sending the game to the TV.
 		header {
 			X-Content-Type-Options "nosniff"
 			Referrer-Policy "no-referrer"
 			X-Frame-Options "DENY"
 			Permissions-Policy "camera=(), microphone=(), geolocation=()"
-			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 			-Server
 		}
 		@document path / /index.html /tele /tele.html /sw.js
@@ -55,11 +56,12 @@
 # It only shows the current group game: no notebook, and no way to change anything.
 # compose.yaml publishes this port on the Mac alone unless TAHA_TV_BIND opens it to the home network.
 :8081 {
+	# On a Chromecast, the Cast script talks to the device itself through localhost:8008.
 	header {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		X-Frame-Options "DENY"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' ws://localhost:8008; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		-Server
 	}
 	@stream {

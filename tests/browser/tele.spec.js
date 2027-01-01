@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { test, expect } from "@playwright/test";
 import { createTele } from "../../server/tele.js";
+import { OBJECTS, freeSlots, misfit } from "../../src/constructions.js";
 import { groupQuestions, rightAnswer } from "../../src/groupe.js";
 import { muteVoice } from "../lib/foundation.js";
 
@@ -17,7 +18,7 @@ test.beforeAll(() => {
 });
 test.afterAll(() => rmSync(dist, { recursive: true, force: true }));
 test.beforeEach(async () => {
-  tele = createTele();
+  tele = createTele("http://192.168.1.20:8788");
   server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     const json = (body) => res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(body));
@@ -95,7 +96,22 @@ test("a whole game is played from the phone and followed on the TV", async ({ br
     await enter(phone, h, rightAnswer(h));
     await phone.getByRole("button", { name: "Valider la réponse" }).click();
     await expect(tv.locator(".tv-cheer")).toBeVisible();
-    await phone.getByRole("button", { name: n === 6 ? "Voir la construction" : "Défi suivant" }).click();
+    await phone.getByRole("button", { name: n === 6 ? "Construire ensemble" : "Défi suivant" }).click();
+  }
+  // La construction : une brique chacun, posée sur le téléphone et suivie à la télé.
+  const total = OBJECTS.fusee.pieces.length;
+  const team = ["Taha", "Enzo", "Idriss", "Léa"];
+  const first = team.indexOf(tele.act({}).game.player);
+  for (let n = 0; n < total; n++) {
+    const player = team[(first + n) % team.length];
+    await expect(phone.getByText(`C’est à ${player}`)).toBeVisible();
+    await expect(tv.getByText(`À toi de jouer, ${player}\u00a0!`)).toBeVisible();
+    await expect(tv.locator(".tv-building .lego-placed")).toHaveCount(n);
+    await phone.locator(".build-tray .lego").first().click();
+    await expect(tv.locator(".tv-taken")).toHaveCount(1);
+    const { chosen, placed } = tele.act({}).game;
+    const slot = freeSlots(OBJECTS.fusee, new Set(placed)).findIndex((s) => !misfit(OBJECTS.fusee, chosen, s));
+    await phone.locator(".lego-slot").nth(slot).click();
   }
   await expect(tv.getByText("Vous avez construit une fusée")).toBeVisible();
   await phone.getByRole("button", { name: "Faire une autre partie" }).click();
@@ -146,6 +162,63 @@ test("quick taps all reach the TV, and both screens recover the game after a rel
   await expect(phone.locator(".number-answer")).toHaveText("19");
   await tv.close();
   await expect(phone.getByText("Télé absente")).toBeVisible();
+});
+
+test("the game is sent to a Chromecast from the setup screen", async ({ browser }) => {
+  const { tv, phone } = await openBoth(browser);
+  await tv.close();
+  // Une fausse télé : le script de Google est remplacé par un récepteur qui note le message reçu.
+  await phone.route("https://www.gstatic.com/**", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `window.chrome.cast = { ApiConfig: class {}, SessionRequest: class { constructor(id) { window.receiver = id; } }, AutoJoinPolicy: {},
+      initialize: (config, ok) => ok(),
+      requestSession: (ok, ko) => window.refuse ? ko({ code: window.refuse }) : ok({ sendMessage: (channel, message, done) => { window.sent = message; done(); } }) };
+      window.__onGCastApiAvailable(true);`,
+  }));
+  await phone.evaluate(() => { window.chrome ??= {}; window.refuse = "receiver_unavailable"; });
+  const button = phone.getByRole("button", { name: "Envoyer à la télé" });
+  await button.click();
+  await expect(phone.getByText("Télé introuvable")).toBeVisible();
+  await phone.evaluate(() => { window.refuse = "cancel"; });
+  await button.click();
+  await expect(phone.getByText("Télé introuvable")).toHaveCount(0);
+  await expect(button).toBeEnabled();
+  await phone.evaluate(() => { window.refuse = ""; });
+  await button.click();
+  await expect(phone.getByText("Envoyé.")).toBeVisible();
+  expect(await phone.evaluate(() => window.sent)).toMatchObject({ url: "http://192.168.1.20:8788/", force: true });
+  const [screen] = await Promise.all([phone.waitForEvent("popup"), phone.getByRole("button", { name: "Ouvrir sur l’écran branché" }).click()]);
+  await expect(screen.getByText("La partie va bientôt commencer")).toBeVisible();
+  await expect(phone.getByText("La télé est prête.")).toBeVisible();
+});
+
+test("every construction fits on the TV and on the phone", async ({ browser }) => {
+  const { tv, phone } = await openBoth(browser);
+  const bad = [];
+  for (const object of Object.keys(OBJECTS)) {
+    const { game } = tele.act({ a: "commencer", partie: { players: ["Taha", "Enzo"], themes: ["compter"], level: 1, length: 6, object } });
+    for (let step = game.step; tele.act({}).game.phase !== "construire"; step = tele.act({}).game.step) {
+      tele.act({ a: "montrer", step });
+      if (tele.act({}).game.index === 5) {
+        await expect(tv.locator(".tv-site")).toContainText(`${OBJECTS[object].pieces.length} / ${OBJECTS[object].pieces.length}`);
+        if (await tv.evaluate(() => document.querySelector(".tv-site").scrollHeight > document.querySelector(".tv-site").clientHeight + 1)) bad.push(`${object} boîte`);
+      }
+      tele.act({ a: "suivant", step });
+    }
+    await expect(tv.locator(".tv-building")).toBeVisible();
+    await expect(phone.locator(".rc-build")).toBeVisible();
+    if (await tv.evaluate(() => {
+      const body = document.querySelector(".tv-body"), box = (s) => document.querySelector(s).getBoundingClientRect();
+      return body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1 || box(".tv-foot").bottom > 721 || box(".build-board").top < box(".tv-turn").bottom;
+    })) bad.push(object);
+    if (await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.querySelector(".build-tray").getBoundingClientRect().bottom > innerHeight)) bad.push(`${object} téléphone`);
+    if (object === "girafe") {
+      await phone.locator(".build-tray .lego").first().click();
+      await expect(tv.locator(".tv-taken")).toHaveCount(1);
+      if (process.env.SHOTS) for (const [n, p] of [["tv", tv], ["tel", phone]]) await p.screenshot({ path: `/tmp/b-${n}.png` });
+    }
+  }
+  expect(bad).toEqual([]);
 });
 
 test("every question fits on the TV screen, with many players", async ({ browser }) => {
